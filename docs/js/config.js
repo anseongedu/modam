@@ -10,7 +10,7 @@ window.DORAN_CONFIG = {
     credit: '경기도안성교육지원청 장학사가 선생님들을 위해 만들었어요'
   },
 
-  // GitHub 저장소 주소 (예: https://github.com/내아이디/modam). 비워 두면 링크를 숨겨요.
+  // GitHub 저장소 주소 (예: https://github.com/anseongedu/modam). 비워 두면 링크를 숨겨요.
   repoUrl: '',
 
   // 템플릿 시트 "사본 만들기" 링크 (예: https://docs.google.com/spreadsheets/d/시트ID/copy)
