@@ -416,7 +416,7 @@ textarea.input { height: auto; min-height: 110px; padding: 12px 14px; line-heigh
 .lp-foot .logo-word { color: #fff; font-size: 30px; }
 .lp-foot .logo-mark i:nth-child(2) { border-color: #1E2350; }
 .lp-fb p { font-size: 17px; color: #C9CEF2; }
-.lp-credit { margin-top: 22px; font-size: 18px; font-weight: 700; }
+.lp-credit { margin-top: 18px; font-size: 14px; font-weight: 400; color: #C9CEF2; line-height: 1.6; }
 .lp-links { margin-top: 16px; display: flex; gap: 20px; flex-wrap: wrap; font-size: 14.5px; color: #A9B0E0; }
 .lp-links a { color: #fff; }
 
