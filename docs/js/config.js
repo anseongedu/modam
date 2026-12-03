@@ -10,11 +10,10 @@ window.DORAN_CONFIG = {
     credit: '경기도안성교육지원청 장학사가 선생님들을 위해 만들었어요'
   },
 
-  // GitHub 저장소 주소 (예: https://github.com/anseongedu/modam). 비워 두면 링크를 숨겨요.
+  // GitHub 저장소 주소
   repoUrl: 'https://github.com/anseongedu/modam',
 
-  // 템플릿 시트 "사본 만들기" 링크 (예: https://docs.google.com/spreadsheets/d/시트ID/copy)
-  // 이 주소가 있어야 메인 페이지의 [1분 만에 시작하기] 버튼이 바로 사본 만들기로 연결돼요.
+  // 템플릿 시트 "사본 만들기" 링크 (5단계에서 넣어요)
   templateCopyUrl: '',
 
   // 갤러리 자랑하기 신청서(구글 설문) 주소. 비워 두면 버튼을 숨겨요.
