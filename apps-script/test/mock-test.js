@@ -27,7 +27,7 @@ class Folder { constructor(name) { this.id = nid('fo'); this.name = name; folder
   createFile(blob) { const f = new File(nid('fi'), blob.name, blob.bytes.length, blob); f.parents = [this.id]; files[f.id] = f; return f; }
   getFoldersByName(n) { const fs = Object.values(folders).filter(f => f.parent === this.id && f.name === n); let i = 0; return { hasNext: () => i < fs.length, next: () => fs[i++] }; } }
 const store = {}, cache = {};
-let API_MODE = 'ok'; let ACTIVE = null;
+let API_MODE = 'ok'; let ACTIVE = null; let LIVE_URL = 'https://script.google.com/macros/s/DEPLOYXYZ/exec';
 const ctx = {
   console, JSON, Date, Math, Number, String, Object, Array, Set, Error, RegExp, encodeURIComponent,
   Utilities: {
@@ -45,7 +45,7 @@ const ctx = {
   DriveApp: { getFolderById: id => { if (!folders[id]) throw new Error('없음'); return folders[id]; }, getFileById: id => files[id], createFolder: n => new Folder(n), Access: {}, Permission: {} },
   ContentService: { createTextOutput: s => ({ s, setMimeType() { return this; } }), MimeType: { JSON: 'json' } },
   HtmlService: { createHtmlOutput: s => ({ s, setTitle() { return this; }, setXFrameOptionsMode() { return this; } }), XFrameOptionsMode: {} },
-  ScriptApp: { getService: () => ({ getUrl: () => 'https://script.google.com/macros/s/DEPLOYXYZ/exec' }), getScriptId: () => 'SCRIPT1', getOAuthToken: () => 'tok' },
+  ScriptApp: { getService: () => ({ getUrl: () => LIVE_URL }), getScriptId: () => 'SCRIPT1', getOAuthToken: () => 'tok' },
   UrlFetchApp: { fetch: (url, o) => {
     if (url.indexOf('script.googleapis.com') >= 0) {
       const r = (code, body) => ({ getResponseCode: () => code, getContentText: () => JSON.stringify(body) });
@@ -60,7 +60,7 @@ const ctx = {
 };
 vm.createContext(ctx);
 const src = ['Code.gs', 'Setup.gs'].map(f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8')).join('\n');
-vm.runInContext(src + '\nthis.__api = { doPost, doGet, ensureSheet_, setTeacherPassword_, H, st_setup, st_deploy, st_status, st_register };', ctx);
+vm.runInContext(src + '\nthis.__api = { doPost, doGet, ensureSheet_, setTeacherPassword_, H, st_setup, st_status, st_register, st_editorUrl };', ctx);
 const api = ctx.__api;
 const call = (action, data) => { const r = JSON.parse(api.doPost({ postData: { contents: JSON.stringify(Object.assign({ action }, data)) } }).s); return r; };
 const ok = (action, data) => { const r = call(action, data); if (!r.ok) throw new Error(action + ': ' + r.error); return r.data; };
@@ -162,16 +162,15 @@ assert(threw, '짧은 비밀번호 거부');
 const st1 = api.st_setup('abcd');
 assert(st1.ready && st1.hasPw && !st1.deployed, '비밀번호·폴더·시트 준비');
 assert(ACTIVE.getSheetByName('boards') && ACTIVE.name.indexOf('모담') === 0, '데이터 시트와 이름');
-API_MODE = 'off';
-const d0 = api.st_deploy();
-assert(!d0.ok && d0.apiOff, 'API가 꺼져 있으면 켜기 안내');
-API_MODE = 'ok';
-const d1 = api.st_deploy();
-assert(d1.ok && d1.url.endsWith('?s=NEWDEP'), '자동 배포로 주소 발급');
-API_MODE = 'putfail';
-const d2 = api.st_deploy();
-assert(!d2.ok && d2.keptOld && store.DEPLOY_ID === 'NEWDEP', '업데이트 실패해도 기존 주소 유지');
-API_MODE = 'ok';
-assert(api.st_deploy().updated && store.DEPLOY_ID === 'NEWDEP', '업데이트는 같은 주소로');
+assert(api.st_editorUrl() === 'https://script.google.com/d/SCRIPT1/edit', '편집기 열기 주소');
+LIVE_URL = 'https://script.google.com/macros/s/DEVHEAD/dev';
+assert(api.doGet({ parameter: {} }).s.indexOf('테스트 주소') >= 0 && !store.DEPLOY_ID, '테스트 주소로 열면 안내만');
+LIVE_URL = 'https://script.google.com/macros/s/NEWDEP/exec';
+assert(api.doGet({ parameter: {} }).s.indexOf('?s=NEWDEP') >= 0 && store.DEPLOY_ID === 'NEWDEP', '웹 앱 주소를 처음 열면 자동으로 기억');
+assert(api.st_status().deployed && api.st_status().url.endsWith('?s=NEWDEP'), '설치 창이 완료를 알아챔');
+LIVE_URL = 'https://script.google.com/macros/s/OTHER/exec';
+api.doGet({ parameter: {} });
+assert(store.DEPLOY_ID === 'NEWDEP', '이미 기억한 주소는 바뀌지 않음');
+delete store.DEPLOY_ID;
 assert(api.st_register('https://script.google.com/macros/s/MANUAL1/exec').url.endsWith('?s=MANUAL1'), '직접 배포 주소 등록');
 console.log('\n모든 검사 통과 ✅');

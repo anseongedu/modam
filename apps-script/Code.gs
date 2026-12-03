@@ -6,11 +6,11 @@
  * 화면(프런트엔드)은 GitHub Pages에 있고, 이 스크립트와 주고받기만 합니다.
  */
 
-const APP_VERSION = '1.1.0';
+const APP_VERSION = '1.2.0';
 const APP_NAME = '모담';
 
 // ▼ 배포하는 개발자가 한 번만 바꾸는 값 (선생님은 건드리지 않아요)
-//   GitHub Pages 주소. 끝에 / 를 꼭 붙여요. 예: 'https://anseongedu.github.io/modam/'
+//   GitHub Pages 주소. 끝에 / 를 꼭 붙여요. 예: 'https://내아이디.github.io/modam/'
 const FRONTEND_URL = 'https://anseongedu.github.io/modam/';
 
 const MAX_UPLOAD_MB = 10;          // 첨부 파일 1개 최대 크기
@@ -32,6 +32,14 @@ const H = {
 function doGet(e) {
   const p = (e && e.parameter) || {};
   if (p.api === 'ping') return json_({ ok: true, version: APP_VERSION, ready: isReady_() });
+  const page = (msg) => HtmlService.createHtmlOutput('<meta name="viewport" content="width=device-width,initial-scale=1"><div style="font-family:sans-serif;padding:40px;line-height:1.7;max-width:520px;margin:auto">' + msg + '</div>').setTitle(APP_NAME);
+  const live = (ScriptApp.getService().getUrl() || '').match(/\/s\/([^/]+)\/(exec|dev)/);
+  if (live && live[2] === 'dev') return page('<h2>테스트 주소예요</h2><p>지금 연 주소는 선생님만 볼 수 있는 <b>테스트 주소</b>라서 학생은 들어올 수 없어요.</p><p>편집기에서 <b>[배포 → 새 배포]</b>로 만든 뒤, 마지막 창의 <b>웹 앱 주소</b>를 눌러 주세요.</p>');
+  if (live && live[2] === 'exec' && !props_().getProperty('DEPLOY_ID')) {
+    // 선생님이 직접 배포한 뒤 웹 앱 주소를 처음 열면, 그 주소를 자동으로 기억해요 (복사·붙여넣기 필요 없음)
+    props_().setProperty('DEPLOY_ID', live[1]);
+    try { writeStartSheet_(); } catch (err) { /* 시작하기 시트가 없어도 괜찮아요 */ }
+  }
   const id = deploymentId_();
   let url = FRONTEND_URL + '?s=' + encodeURIComponent(id);
   if (p.b) url += '&b=' + encodeURIComponent(p.b);
