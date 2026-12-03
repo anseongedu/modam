@@ -10,7 +10,7 @@ const APP_VERSION = '1.1.0';
 const APP_NAME = '모담';
 
 // ▼ 배포하는 개발자가 한 번만 바꾸는 값 (선생님은 건드리지 않아요)
-//   GitHub Pages 주소. 끝에 / 를 꼭 붙여요. 예: 'https://내아이디.github.io/modam/'
+//   GitHub Pages 주소. 끝에 / 를 꼭 붙여요. 예: 'https://anseongedu.github.io/modam/'
 const FRONTEND_URL = 'https://YOUR-GITHUB-ID.github.io/modam/';
 
 const MAX_UPLOAD_MB = 10;          // 첨부 파일 1개 최대 크기
