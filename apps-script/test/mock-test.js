@@ -47,6 +47,11 @@ const ctx = {
   HtmlService: { createHtmlOutput: s => ({ s, setTitle() { return this; }, setXFrameOptionsMode() { return this; } }), XFrameOptionsMode: {} },
   ScriptApp: { getService: () => ({ getUrl: () => LIVE_URL }), getScriptId: () => 'SCRIPT1', getOAuthToken: () => 'tok' },
   UrlFetchApp: { fetch: (url, o) => {
+    if (url.indexOf('raw.githubusercontent.com') >= 0) {
+      const body = url.indexOf('Code.gs') >= 0 ? "const APP_VERSION = '9.9.9';\n// code" : "const SETUP_VERSION = '1.3.0';\n// setup";
+      return { getResponseCode: () => 200, getContentText: () => body };
+    }
+    if (url.indexOf('/exec?api=ping') >= 0) return { getResponseCode: () => 200, getContentText: () => JSON.stringify({ ok: true, version: '1.3.0' }) };
     if (url.indexOf('script.googleapis.com') >= 0) {
       const r = (code, body) => ({ getResponseCode: () => code, getContentText: () => JSON.stringify(body) });
       if (API_MODE === 'off') return r(403, { error: { message: 'Apps Script API has not been used in project 123 before or it is disabled.' } });
@@ -60,7 +65,7 @@ const ctx = {
 };
 vm.createContext(ctx);
 const src = ['Code.gs', 'Setup.gs'].map(f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8')).join('\n');
-vm.runInContext(src + '\nthis.__api = { doPost, doGet, ensureSheet_, setTeacherPassword_, H, st_setup, st_status, st_register, st_editorUrl };', ctx);
+vm.runInContext(src + '\nthis.__api = { doPost, doGet, ensureSheet_, setTeacherPassword_, H, st_setup, st_status, st_register, st_editorUrl, st_updateInfo, st_liveVersion };', ctx);
 const api = ctx.__api;
 const call = (action, data) => { const r = JSON.parse(api.doPost({ postData: { contents: JSON.stringify(Object.assign({ action }, data)) } }).s); return r; };
 const ok = (action, data) => { const r = call(action, data); if (!r.ok) throw new Error(action + ': ' + r.error); return r.data; };
@@ -173,4 +178,8 @@ api.doGet({ parameter: {} });
 assert(store.DEPLOY_ID === 'NEWDEP', '이미 기억한 주소는 바뀌지 않음');
 delete store.DEPLOY_ID;
 assert(api.st_register('https://script.google.com/macros/s/MANUAL1/exec').url.endsWith('?s=MANUAL1'), '직접 배포 주소 등록');
+console.log('12. 업데이트 도우미');
+const ui = api.st_updateInfo();
+assert(ui.needCode && !ui.needSetup && ui.remoteApp === '9.9.9' && ui.code.indexOf('// code') > 0, '바뀐 파일만 골라 복사 버튼으로 보여 줌');
+assert(api.st_liveVersion() === '1.3.0', '배포된 주소의 실제 버전 확인');
 console.log('\n모든 검사 통과 ✅');

@@ -6,12 +6,14 @@
  * 화면(프런트엔드)은 GitHub Pages에 있고, 이 스크립트와 주고받기만 합니다.
  */
 
-const APP_VERSION = '1.2.0';
+const APP_VERSION = '1.3.0';
 const APP_NAME = '모담';
 
 // ▼ 배포하는 개발자가 한 번만 바꾸는 값 (선생님은 건드리지 않아요)
 //   GitHub Pages 주소. 끝에 / 를 꼭 붙여요. 예: 'https://내아이디.github.io/modam/'
 const FRONTEND_URL = 'https://anseongedu.github.io/modam/';
+//   최신 코드가 있는 곳. 선생님이 [업데이트하기]를 누르면 여기서 새 코드를 가져와 복사 버튼으로 보여 줘요.
+const UPDATE_SOURCE = 'https://raw.githubusercontent.com/anseongedu/modam/main/apps-script/';
 
 const MAX_UPLOAD_MB = 10;          // 첨부 파일 1개 최대 크기
 const MAX_ATTACH = 4;              // 글 하나에 붙일 수 있는 파일 수

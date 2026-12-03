@@ -12,7 +12,7 @@ function onOpen() {
     .addItem('▶ 1분 만에 시작하기', 'startModam')
     .addItem('내 ' + APP_NAME + ' 열기', 'startModam')
     .addSeparator()
-    .addItem('업데이트 반영하기 (주소 그대로)', 'showUpdateGuide')
+    .addItem('업데이트하기 (주소 그대로)', 'showUpdateGuide')
     .addItem('선생님 비밀번호 바꾸기', 'resetTeacherPassword')
     .addItem('도움말', 'showHelp')
     .addToUi();
@@ -67,10 +67,39 @@ function st_register(url) {
   return Object.assign({ ok: true }, st_status());
 }
 
+const SETUP_VERSION = '1.3.0';
+
 function showUpdateGuide() {
-  const html = HtmlService.createHtmlOutput(UPDATE_HTML.replace(/__APP__/g, APP_NAME).replace('__EDITOR__', st_editorUrl()))
-    .setWidth(540).setHeight(560);
-  SpreadsheetApp.getUi().showModalDialog(html, '업데이트 반영하기');
+  const html = HtmlService.createHtmlOutput(UPDATE_HTML.replace(/__APP__/g, APP_NAME))
+    .setWidth(560).setHeight(640);
+  SpreadsheetApp.getUi().showModalDialog(html, APP_NAME + ' 업데이트하기');
+}
+
+/** GitHub에서 최신 코드를 가져와 비교 (실행하지 않고, 선생님이 붙여 넣도록 보여 주기만 해요) */
+function st_updateInfo() {
+  const get = name => {
+    const res = UrlFetchApp.fetch(UPDATE_SOURCE + name + '?t=' + Date.now(), { muteHttpExceptions: true });
+    if (res.getResponseCode() >= 300) throw new Error('최신 코드를 가져오지 못했어요. (' + res.getResponseCode() + ')');
+    return res.getContentText();
+  };
+  const code = get('Code.gs'), setup = get('Setup.gs');
+  const pick = (src, name) => ((src.match(new RegExp('const ' + name + " = '([^']+)'")) || [])[1] || '');
+  const remoteApp = pick(code, 'APP_VERSION'), remoteSetup = pick(setup, 'SETUP_VERSION');
+  return {
+    localApp: APP_VERSION, remoteApp: remoteApp, localSetup: SETUP_VERSION, remoteSetup: remoteSetup,
+    needCode: remoteApp !== APP_VERSION, needSetup: remoteSetup !== SETUP_VERSION,
+    code: code, setup: setup, editorUrl: st_editorUrl()
+  };
+}
+
+/** 배포된 주소가 지금 몇 버전으로 돌고 있는지 확인 (업데이트 완료 확인용) */
+function st_liveVersion() {
+  const id = props_().getProperty('DEPLOY_ID');
+  if (!id) return '';
+  try {
+    const res = UrlFetchApp.fetch('https://script.google.com/macros/s/' + id + '/exec?api=ping', { muteHttpExceptions: true, followRedirects: true });
+    return (JSON.parse(res.getContentText() || '{}').version) || '';
+  } catch (e) { return ''; }
 }
 
 function ensureSheet_(ss, name, headers) {
@@ -295,31 +324,73 @@ const UPDATE_HTML = String.raw`<!DOCTYPE html>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { font-family: "Noto Sans KR", "Malgun Gothic", sans-serif; color: #1E2350; padding: 6px 4px; font-size: 14.5px; line-height: 1.6; word-break: keep-all; }
-  h1 { font-size: 20px; font-weight: 900; }
+  h1 { font-size: 21px; font-weight: 900; }
   .lead { color: #5B6190; margin-top: 4px; }
   .g { margin-top: 14px; display: grid; gap: 10px; }
   .gs { display: grid; grid-template-columns: 30px 1fr; gap: 10px; background: #F2F4FA; border-radius: 14px; padding: 12px; }
+  .gs.done { background: #EEFAF3; }
   .gs > i { width: 30px; height: 30px; border-radius: 10px 10px 10px 3px; background: #3A47B8; color: #fff; display: grid; place-items: center; font-style: normal; font-weight: 900; }
+  .gs.done > i { background: #2E9E6A; }
   .gs b { display: block; }
   .gs p { font-size: 13px; color: #5B6190; margin-top: 2px; }
+  .gs p b { display: inline; color: #1E2350; }
   .mock { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; flex-wrap: wrap; font-family: Arial, sans-serif; }
+  .mock b { display: inline; }
   .gb { background: #1a73e8; color: #fff; border-radius: 4px; padding: 5px 12px; font-size: 13px; font-weight: 700; }
   .gm { background: #fff; border: 1px solid #ddd; border-radius: 4px; font-size: 12.5px; }
   .gm span { display: block; padding: 4px 12px; color: #555; }
   .gm span.on { background: #E8F0FE; color: #1a73e8; font-weight: 700; }
-  .mock b { display: inline; }
   .gf { font-size: 12px; background: #fff; border: 1px solid #ddd; border-radius: 4px; padding: 4px 8px; }
-  a.btn { display: inline-flex; align-items: center; height: 40px; padding: 0 18px; border-radius: 12px; background: #3A47B8; color: #fff; font-weight: 700; text-decoration: none; margin-top: 8px; }
+  .btn { display: inline-flex; align-items: center; height: 40px; padding: 0 16px; border-radius: 12px; background: #3A47B8; color: #fff; font-weight: 700; text-decoration: none; border: 0; cursor: pointer; font-family: inherit; font-size: 14px; margin: 8px 6px 0 0; }
+  .btn.sub { background: #fff; color: #1E2350; border: 1.5px solid #DDE1F0; }
   .warn { margin-top: 12px; background: #FFF8E6; border: 1.5px solid #F2B544; border-radius: 12px; padding: 10px 12px; font-size: 13px; }
+  .ok { margin-top: 14px; background: #EEFAF3; border: 1.5px solid #2E9E6A; border-radius: 14px; padding: 14px; font-weight: 700; }
+  .muted { color: #5B6190; font-size: 13px; }
+  .wait { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 13.5px; color: #3A47B8; font-weight: 700; }
+  .wait i { width: 10px; height: 10px; border-radius: 50%; background: #3A47B8; animation: p .8s ease-in-out infinite alternate; }
+  @keyframes p { to { transform: scale(1.4); } }
 </style></head><body>
-  <h1>업데이트 반영하기</h1>
-  <p class="lead">새 코드를 붙여 넣고 저장했다면, 아래처럼 <b>지금 주소 그대로</b> 새 버전을 올려요.</p>
-  <div class="g">
-    <div class="gs"><i>1</i><div><b>편집기 열기</b><a class="btn" href="__EDITOR__" target="_blank" rel="noopener">편집기 열기</a></div></div>
-    <div class="gs"><i>2</i><div><b>[배포] → [배포 관리]</b><div class="mock"><span class="gb">배포 ▾</span><span class="gm"><span>새 배포</span><span class="on">배포 관리</span></span></div></div></div>
-    <div class="gs"><i>3</i><div><b>연필(수정) → 버전: [새 버전] → [배포]</b><div class="mock"><span class="gf">✏️</span><span class="gf">버전: <b>새 버전</b></span><span class="gb">배포</span></div></div></div>
-  </div>
-  <p class="warn">⚠ [새 배포]를 누르면 주소가 바뀌어서 학생 QR이 안 맞게 돼요. 꼭 <b>[배포 관리]</b>에서 연필을 눌러 주세요.</p>
+  <h1>__APP__ 업데이트하기</h1>
+  <p class="lead" id="lead">최신 버전을 확인하고 있어요…</p>
+  <div id="box"></div>
+<script>
+  var INFO = null, POLL = null, box = document.getElementById('box');
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function copyText(t, btn) {
+    var ta = document.createElement('textarea'); ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select();
+    var ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+    ta.remove();
+    var old = btn.textContent; btn.textContent = ok ? '복사했어요 ✓' : '복사 실패: 다시 눌러 주세요'; setTimeout(function () { btn.textContent = old; }, 1800);
+  }
+  google.script.run.withSuccessHandler(show).withFailureHandler(function (e) {
+    box.innerHTML = '<p class="warn">' + esc(e.message || e) + '<br>인터넷 연결을 확인하고 다시 열어 주세요.</p>';
+  }).st_updateInfo();
+  function show(info) {
+    INFO = info;
+    if (!info.needCode && !info.needSetup) {
+      document.getElementById('lead').textContent = '이미 최신 버전(' + info.localApp + ')이에요. 할 일이 없어요. 🎉';
+      return;
+    }
+    document.getElementById('lead').innerHTML = '지금 <b>' + esc(info.localApp) + '</b> → 새 버전 <b>' + esc(info.remoteApp) + '</b>. 주소와 학생 QR은 그대로예요. 3분이면 끝나요.';
+    var n = 0, h = '<div class="g">';
+    h += '<div class="gs"><i>' + (++n) + '</i><div><b>편집기 열기</b><a class="btn" href="' + esc(info.editorUrl) + '" target="_blank" rel="noopener">편집기 열기</a></div></div>';
+    if (info.needCode) h += '<div class="gs"><i>' + (++n) + '</i><div><b>Code.gs 바꾸기</b><p>아래 버튼으로 복사 → 편집기 왼쪽 <b>Code.gs</b> 클릭 → 코드 칸 클릭 → Ctrl+A → Ctrl+V → Ctrl+S</p><button class="btn" onclick="copyText(INFO.code, this)">새 Code.gs 복사</button></div></div>';
+    if (info.needSetup) h += '<div class="gs"><i>' + (++n) + '</i><div><b>Setup.gs 바꾸기</b><p>복사 → 편집기 왼쪽 <b>Setup.gs</b> 클릭 → Ctrl+A → Ctrl+V → Ctrl+S</p><button class="btn" onclick="copyText(INFO.setup, this)">새 Setup.gs 복사</button></div></div>';
+    h += '<div class="gs"><i>' + (++n) + '</i><div><b>[배포] → [배포 관리] → 연필 → 새 버전 → [배포]</b><div class="mock"><span class="gb">배포 ▾</span><span class="gm"><span>새 배포</span><span class="on">배포 관리</span></span><span class="gf">✏️</span><span class="gf">버전: <b>새 버전</b></span><span class="gb">배포</span></div></div></div>';
+    h += '</div><p class="warn">⚠ [새 배포]가 아니라 <b>[배포 관리]</b>예요. [새 배포]를 누르면 주소가 바뀌어 학생 QR이 안 맞게 돼요.</p>';
+    h += '<div class="wait" id="wait"><i></i>새 버전이 돌아가기 시작하면 여기에 바로 알려 드릴게요…</div>';
+    box.innerHTML = h;
+    POLL = setInterval(check, 5000);
+  }
+  function check() {
+    google.script.run.withSuccessHandler(function (v) {
+      if (v && v === INFO.remoteApp) {
+        clearInterval(POLL);
+        document.getElementById('wait').outerHTML = '<div class="ok">업데이트가 끝났어요! 🎉 지금 주소에서 새 버전(' + esc(v) + ')이 돌아가고 있어요. 이 창은 닫아도 돼요.</div>';
+      }
+    }).st_liveVersion();
+  }
+</script>
 </body></html>`;
 
 // 시작 버튼 그림 (PNG)

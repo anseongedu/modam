@@ -218,11 +218,13 @@
   async function renderHome() {
     document.title = '내 보드 - ' + BN + '';
     app.innerHTML = teacherTop('home') + '<div class="page">' + spinner() + '</div>';
-    const [boards, rosters] = await Promise.all([call('listBoards', { token: tToken() }), call('listRosters', { token: tToken() })]);
+    const [boards, rosters, ping] = await Promise.all([call('listBoards', { token: tToken() }), call('listRosters', { token: tToken() }), call('ping', {}).catch(() => null)]);
     S.rosters = rosters;
+    if (ping && ping.version) { S.teacher.version = ping.version; API.store.set(API.key('teacher'), S.teacher); }
+    const older = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; };
     const rname = id => (rosters.find(r => r.id === id) || {}).name || '명단';
-    const ver = S.teacher.version && S.teacher.version !== CFG.version
-      ? '<div class="banner warn">새 버전(' + esc(CFG.version) + ')이 나왔어요. 지금 쓰는 버전은 ' + esc(S.teacher.version) + '예요. <a href="' + esc(CFG.repoUrl) + '#업데이트" target="_blank" rel="noopener">업데이트 방법 보기</a></div>' : '';
+    const ver = S.teacher.version && older(S.teacher.version, CFG.latestBackend || CFG.version)
+      ? '<div class="banner" style="display:block;line-height:1.7">새 버전(' + esc(CFG.latestBackend || CFG.version) + ')이 있어요. 지금은 ' + esc(S.teacher.version) + '예요.<br>구글 드라이브의 <b>"' + esc(BN) + ' 데이터 (지우지 마세요)"</b> 시트를 열고 위쪽 메뉴 <b>[' + esc(BN) + ' → 업데이트하기]</b>를 누르면 3분이면 끝나요. 주소와 학생 QR은 그대로예요. <span class="muted">업데이트하지 않아도 지금처럼 쓸 수 있어요.</span></div>' : '';
     app.innerHTML = teacherTop('home') + '<div class="page">' + ver
       + '<h2>내 보드</h2><p class="lead">보드를 만들고 QR로 학생들을 초대해요. 모든 글과 사진은 선생님 구글 드라이브에 저장돼요.</p>'
       + '<div class="grid"><button class="bcard new" data-act="new-board">' + ICON.plus.replace('<svg', '<svg width="28" height="28" stroke="currentColor" fill="none" stroke-width="2"') + '새 보드 만들기</button>'
