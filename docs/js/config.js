@@ -13,8 +13,8 @@ window.DORAN_CONFIG = {
   // GitHub 저장소 주소
   repoUrl: 'https://github.com/anseongedu/modam',
 
-  // 템플릿 시트 "사본 만들기" 링크 (5단계에서 넣어요)
-  templateCopyUrl: '',
+  // 템플릿 시트 "사본 만들기" 링크
+  templateCopyUrl: 'https://docs.google.com/spreadsheets/d/1peXHOYzt_IsZct2OiAA-ihsaMpuUTU4c1iHpriLPlZ8/copy',
 
   // 갤러리 자랑하기 신청서(구글 설문) 주소. 비워 두면 버튼을 숨겨요.
   galleryFormUrl: ''
