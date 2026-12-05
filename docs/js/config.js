@@ -16,7 +16,7 @@ window.DORAN_CONFIG = {
   repoUrl: 'https://github.com/anseongedu/modam',
 
   // 설치용 사본 주소. 스크립트 공유 주소(…/d/스크립트ID/edit) 또는 시트 사본 주소(…/copy)
-  copyUrl: '',
+  copyUrl: 'https://script.google.com/d/1t7YUuXZ5Y9oH-ZY5xgIogaTwqfJYMOkqv6Rxq9Mw9w-GWqw_njRZs78J/edit?usp=sharing',
   copyKind: 'script',          // 'script'(스크립트 파일 공유) 또는 'sheet'(시트 사본)
   // 실제 화면 녹화 GIF가 있으면 단계별로 적어요. 예: { copyScript: 'img/guide/1.gif', deploy: 'img/guide/2.gif' }
   guideMedia: {},
