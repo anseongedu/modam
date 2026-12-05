@@ -66,6 +66,13 @@
   async function call(action, data) {
     try { return await API.call(action, data); }
     catch (e) {
+      if (e.expired && S.mode !== 'student' && S.teacher && S.teacher.key && !(data && data._retried)) {
+        try {
+          const r = await API.call('teacherLogin', { key: S.teacher.key });
+          S.teacher.token = r.token; S.teacher.version = r.version; API.store.set(API.key('teacher'), S.teacher);
+          return await API.call(action, Object.assign({}, data, { token: r.token, _retried: true }));
+        } catch (e2) { e = e2; }
+      }
       if (e.expired) {
         if (S.mode === 'student') { API.store.del(API.key('b:' + S.boardId)); toast('다시 들어와 주세요.'); setTimeout(route, 600); }
         else { API.store.del(API.key('teacher')); toast('다시 로그인해 주세요.'); setTimeout(route, 600); }
@@ -89,11 +96,25 @@
     window.scrollTo(0, 0);
     applyTheme(document.body, 'doran');
     if (window.DORAN_FORCE_DEMO && !location.hash) return renderLanding();
+    if (params.has('install') && window.ModamInstall) return ModamInstall.render(app, logo(true));
     if (!API.init(params)) return renderLanding();
     const b = boardParam();
     if (b) return studentFlow(b);
     S.mode = 'teacher';
     S.teacher = API.store.get(API.key('teacher'));
+    const km = location.hash.match(/^#k=([^&]+)(&new=1)?/);
+    if (km) {
+      const key = decodeURIComponent(km[1]);
+      history.replaceState(null, '', location.pathname + location.search + '#home');
+      app.innerHTML = '<div class="center"><div class="panel">' + logo(true) + spinner() + '<p class="muted" style="text-align:center">선생님 화면을 여는 중이에요…</p></div></div>';
+      try {
+        const r = await API.call('teacherLogin', { key: key });
+        S.teacher = { token: r.token, version: r.version, key: key, hasPassword: r.hasPassword };
+        API.store.set(API.key('teacher'), S.teacher);
+        if (API.mode === 'gas') API.store.set('doran:lastS', API.sid);
+        if (km[2]) S.welcome = true;
+      } catch (e) { API.store.del(API.key('teacher')); S.teacher = null; S.loginMsg = e.message; return renderTeacherLogin(); }
+    }
     if (!S.teacher) return renderTeacherLogin();
     const h = (location.hash.slice(1) || 'home').split('/');
     try {
@@ -115,8 +136,9 @@
     document.title = B.name + ', ' + B.tagline;
     const demoHref = window.DORAN_FORCE_DEMO ? '#demo' : '?demo=1';
     const lastS = API.store.get('doran:lastS');
-    const installHref = CFG.templateCopyUrl || '#install';
-    const ext = CFG.templateCopyUrl ? ' target="_blank" rel="noopener"' : '';
+    const AUTO = !!CFG.googleClientId;
+    const installHref = AUTO ? '?install' : (CFG.templateCopyUrl || '#install');
+    const ext = !AUTO && CFG.templateCopyUrl ? ' target="_blank" rel="noopener"' : '';
     const bub = (n, t, who, d) => '<div class="lp-b" style="--c:var(--n' + n + ');--d:' + d + 's"><p>' + t + '</p><span>' + who + '</span></div>';
     const cols = [
       ['더 안전하게', 1, [['학교 앞 횡단보도에 신호등이 생기면 좋겠어요.', '🐰 별빛토끼'], ['어두운 골목길에 가로등을 더 달아 주세요.', '🙈 익명'], ['놀이터 바닥이 깨져 있어요. 사진 찍어 왔어요!', '🦊 구름여우']]],
@@ -152,7 +174,7 @@
       + '<h1 class="lp-name">' + esc(B.name) + '</h1>'
       + '<p class="lp-sub">' + esc(B.sub) + '</p>'
       + '<p class="lp-desc">학생은 QR로 들어와 말풍선에 생각을 붙이고, 모든 글과 사진은 선생님 구글 드라이브에 차곡차곡 쌓여요. 보드 개수 제한도, 운영 서버도, 비용도 없어요.</p>'
-      + '<div class="lp-cta"><a class="btn lp-main" href="' + esc(installHref) + '"' + ext + (CFG.templateCopyUrl ? '' : ' data-act="lp-go"') + '>1분 만에 내 ' + esc(B.name) + ' 만들기</a>'
+      + '<div class="lp-cta"><a class="btn lp-main" href="' + esc(installHref) + '"' + ext + (AUTO || CFG.templateCopyUrl ? '' : ' data-act="lp-go"') + '>1분 만에 내 ' + esc(B.name) + ' 만들기</a>'
       + '<a class="btn lp-sec" href="' + demoHref + '">체험 보드 열기</a></div>'
       + '<p class="lp-mini">이미 설치했나요? <button class="lnk" data-act="lp-mine">내 ' + esc(B.name) + ' 주소로 가기</button></p>'
       + '</div><div class="lp-pic">' + board + '</div></section>'
@@ -161,12 +183,18 @@
       + '<div class="lp-feat">' + feat.map(f => '<article><div class="fx">' + f[2] + '</div><h3>' + f[0] + '</h3><p>' + f[1] + '</p></article>').join('') + '</div>'
       + '<p class="lp-more">그 밖에 칸형·담벼락형 보드, 테마 9가지, 사진·영상·PDF 미리보기, 말로 쓰기, 보드 PDF 저장, 입장 카드 인쇄, 갤러리 자랑하기까지 들어 있어요.</p></section>'
       + '<section class="lp-install" id="install"><div class="lp-in"><h2 class="lp-h2">설치는 1분이면 끝나요</h2><p class="lp-lead">프로그램을 깔 필요도, 서버도 없어요. 구글 계정 하나면 돼요.</p>'
-      + '<ol class="lp-steps">'
+      + (AUTO ? '<ol class="lp-steps">'
+        + '<li><b>[구글로 설치하기]</b><p>아래 버튼을 누르고 내 구글 계정을 골라 [허용]을 눌러요. 편집기도, 복사도 필요 없어요.</p></li>'
+        + '<li><b>자동으로 만들어져요</b><p>' + esc(B.name) + ' 프로그램이 내 계정에 저절로 만들어지고 배포돼요. 처음 한 번은 구글 설정의 스위치 하나만 켜면 돼요.</p></li>'
+        + '<li><b>[허용] 한 번이면 끝</b><p>마지막 화면에서 [허용]을 누르면 드라이브에 폴더가 생기고 선생님 화면이 바로 열려요.</p></li></ol>'
+        + '<a class="btn lp-main inv" href="?install">구글로 설치하기</a>'
+        + '<div class="lp-note"><b>안심하세요</b><ul><li><b>내 드라이브에만 저장</b>: ' + esc(B.name) + '은 자기가 만든 파일만 다룰 수 있어요. 선생님의 다른 파일은 볼 수 없어요.</li><li><b>업데이트도 버튼 하나</b>: 새 버전이 나오면 선생님 화면의 [바로 업데이트]만 누르면 돼요. 주소와 QR은 그대로예요.</li></ul></div></div></section>'
+      : '<ol class="lp-steps">'
       + '<li><b>사본 만들기</b><p>아래 버튼을 누르고 구글 화면에서 [사본 만들기]를 눌러요. 내 드라이브에 ' + esc(B.name) + ' 시트가 생겨요.</p></li>'
-      + '<li><b>시작 버튼 누르기</b><p>시트의 파란 [1분 만에 시작하기] 버튼을 눌러 권한을 허락하고, 선생님 비밀번호를 정해요.</p></li>'
-      + '<li><b>내 주소 받기</b><p>폴더는 자동으로 만들어지고, 웹 주소는 설치 창 그림대로 [배포] 버튼을 4번 누르면 생겨요. 복사·붙여넣기는 필요 없어요.</p></li></ol>'
+      + '<li><b>[배포] 버튼 누르기</b><p>시트 첫 화면 그림대로 [확장 프로그램 → Apps Script] → [배포 → 새 배포 → 웹 앱 → 배포]를 누르고 한 번 허락해요.</p></li>'
+      + '<li><b>주소 한 번 누르면 끝</b><p>마지막 창의 웹 앱 주소를 누르면 폴더와 데이터가 자동으로 만들어지고 선생님 화면이 바로 열려요. 비밀번호도 필요 없어요.</p></li></ol>'
       + '<a class="btn lp-main inv" href="' + esc(CFG.templateCopyUrl || '#install') + '"' + ext + (CFG.templateCopyUrl ? '' : ' data-act="lp-nocopy"') + '>사본 만들기로 시작하기</a>'
-      + '<div class="lp-note"><b>처음 한 번, 구글이 이렇게 물어볼 수 있어요</b><ul><li><b>"Google에서 확인하지 않은 앱"</b>: 선생님이 복사한 내 스크립트라서 뜨는 화면이에요. [고급] → [이동]을 눌러요.</li><li><b>"액세스 승인"</b>: [배포]를 누를 때 한 번 더 물어보면 같은 방법으로 허용해요.</li></ul></div></div></section>'
+      + '<div class="lp-note"><b>처음 한 번, 구글이 이렇게 물어볼 수 있어요</b><ul><li><b>"Google에서 확인하지 않은 앱"</b>: 선생님이 복사한 내 스크립트라서 뜨는 화면이에요. [고급] → [이동]을 눌러요.</li><li><b>한 번만 허락하면 끝</b>: 권한은 [배포] 할 때 딱 한 번 물어봐요. 그 뒤로는 묻지 않아요.</li></ul></div></div></section>')
       + '<section class="lp-sec-wrap" id="safe"><h2 class="lp-h2">학생 정보는 선생님 드라이브에만</h2><p class="lp-lead">' + esc(B.name) + '을 만든 사람도, 교육청도 학생 글을 볼 수 없어요.</p><div class="lp-safe">'
       + '<div><h3>어디에 저장되나요</h3><p>보드마다 선생님 드라이브 "' + esc(B.name) + '" 폴더 안에 폴더가 생기고, 글은 구글 시트에, 사진·파일은 "첨부파일" 폴더에 저장돼요.</p></div>'
       + '<div><h3>사진은 누가 보나요</h3><p>첨부파일은 "링크가 있는 사람만 보기"로 저장돼서 보드 안에서만 보여요. 학교 정책으로 막히면 ' + esc(B.name) + '이 직접 전달하는 방식으로 바뀌어요.</p></div>'
@@ -189,17 +217,20 @@
     document.title = '' + BN + ' 선생님';
     const demo = API.mode === 'demo';
     app.innerHTML = '<div class="center"><form class="panel" id="tl">' + logo(true)
-      + '<h1>선생님 화면</h1><p class="muted" style="margin-top:6px;font-size:14px;line-height:1.6">설치할 때 정한 선생님 비밀번호를 입력해요.</p>'
-      + '<label class="field" style="margin-top:20px"><span>선생님 비밀번호</span><input class="input" type="password" name="pw" autocomplete="current-password" autofocus' + (demo ? ' value="1234"' : '') + '></label>'
+      + '<h1>선생님 화면</h1>'
+      + (S.loginMsg ? '<div class="banner warn" style="margin-top:12px">' + esc(S.loginMsg) + '</div>' : '')
+      + (demo ? '' : '<p class="muted" style="margin-top:8px;font-size:14.5px;line-height:1.7">즐겨찾기한 <b>선생님 전용 주소</b>로 들어오면 비밀번호 없이 바로 열려요.<br>주소를 잃어버렸다면 구글 드라이브의 <b>"' + esc(BN) + ' 데이터 (지우지 마세요)"</b> 시트를 열고 메뉴 <b>[' + esc(BN) + ' → 내 ' + esc(BN) + ' 열기]</b>를 눌러 주세요.</p>')
+      + '<label class="field" style="margin-top:20px"><span>' + (demo ? '선생님 비밀번호' : '비밀번호를 정해 두었다면') + '</span><input class="input" type="password" name="pw" autocomplete="current-password"' + (demo ? ' value="1234" autofocus' : '') + '></label>'
       + '<button class="btn primary big" type="submit">들어가기</button><div class="err" id="err"></div>'
       + (demo ? '<div class="banner" style="margin-top:14px;line-height:1.7;display:block">체험용 선생님 비밀번호는 <b>1234</b>예요.<br>학생으로 들어가면 3학년 2반은 그림 <b>🍎 ⭐ 🌈</b>, 6학년 1반은 <b>1234</b>를 눌러요.<br>목록 끝쪽의 <b>달빛강아지</b>처럼 아직 글을 안 쓴 친구로 들어가면 답 가리기를 볼 수 있어요.<br><span class="muted" style="font-size:13px">체험 데이터는 이 브라우저에만 저장돼요.</span><div style="margin-top:10px"><button class="btn" type="button" data-act="demo-student">학생으로 들어가 보기</button></div></div>' : '')
       + '</form></div>';
+    S.loginMsg = '';
     $('#tl').addEventListener('submit', async e => {
       e.preventDefault();
       const btn = $('#tl button[type=submit]'); btn.disabled = true;
       try {
         const r = await API.call('teacherLogin', { password: e.target.pw.value });
-        S.teacher = { token: r.token, version: r.version };
+        S.teacher = { token: r.token, version: r.version, hasPassword: true };
         API.store.set(API.key('teacher'), S.teacher);
         if (API.mode === 'gas') API.store.set('doran:lastS', API.sid);
         route();
@@ -221,9 +252,13 @@
     const [boards, rosters, ping] = await Promise.all([call('listBoards', { token: tToken() }), call('listRosters', { token: tToken() }), call('ping', {}).catch(() => null)]);
     S.rosters = rosters;
     if (ping && ping.version) { S.teacher.version = ping.version; API.store.set(API.key('teacher'), S.teacher); }
+    S.ping = ping;
     const older = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; };
     const rname = id => (rosters.find(r => r.id === id) || {}).name || '명단';
-    const ver = S.teacher.version && older(S.teacher.version, CFG.latestBackend || CFG.version)
+    const isAuto = ping && ping.install === 'auto' && ping.scriptId && ping.deployId && CFG.googleClientId && window.ModamInstall;
+    const ver = isAuto && older(S.teacher.version, CFG.latestBackend || CFG.version)
+      ? '<div class="banner" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;line-height:1.6"><span style="flex:1;min-width:200px">새 버전(' + esc(CFG.latestBackend || CFG.version) + ')이 있어요. 지금은 ' + esc(S.teacher.version) + '예요. 버튼 하나로 바뀌고, 주소와 학생 QR은 그대로예요.</span><button class="btn primary" data-act="auto-update">바로 업데이트</button></div>'
+      : S.teacher.version && older(S.teacher.version, CFG.latestBackend || CFG.version)
       ? '<div class="banner" style="display:block;line-height:1.7">새 버전(' + esc(CFG.latestBackend || CFG.version) + ')이 있어요. 지금은 ' + esc(S.teacher.version) + '예요.<br>구글 드라이브의 <b>"' + esc(BN) + ' 데이터 (지우지 마세요)"</b> 시트를 열고 위쪽 메뉴 <b>[' + esc(BN) + ' → 업데이트하기]</b>를 누르면 3분이면 끝나요. 주소와 학생 QR은 그대로예요. <span class="muted">업데이트하지 않아도 지금처럼 쓸 수 있어요.</span></div>' : '';
     app.innerHTML = teacherTop('home') + '<div class="page">' + ver
       + '<h2>내 보드</h2><p class="lead">보드를 만들고 QR로 학생들을 초대해요. 모든 글과 사진은 선생님 구글 드라이브에 저장돼요.</p>'
@@ -231,6 +266,16 @@
       + boards.slice().reverse().map(b => '<button class="bcard" data-act="open-board" data-id="' + esc(b.id) + '" style="' + themeStyle(b.theme) + '"><div class="prev"><i style="background:var(--n1)"></i><i style="background:var(--n3)"></i><i style="background:var(--n2)"></i></div>'
         + '<div class="meta"><b>' + esc(b.title) + '</b><span>' + (b.layout === 'wall' ? '담벼락형' : '칸형') + ', ' + (b.entry === 'roster' ? esc(rname(b.rosterId)) + ' 입장' : '자유 입장') + ', ' + fmtDate(b.createdAt) + '</span></div></button>').join('')
       + '</div></div>';
+    if (S.welcome) { S.welcome = false; if (window.ModamInstall) ModamInstall.reset(); showWelcome(); }
+  }
+
+  function teacherLink() { return S.teacher && S.teacher.key ? location.origin + location.pathname + '?s=' + encodeURIComponent(API.sid) + '#k=' + encodeURIComponent(S.teacher.key) : ''; }
+  function showWelcome() {
+    const link = teacherLink();
+    openModal('<h2>설치가 끝났어요! 🎉</h2><p style="line-height:1.75">이 컴퓨터는 선생님을 기억해 둘게요. 다른 컴퓨터나 휴대폰에서는 아래 <b>선생님 전용 주소</b>로 들어오면 비밀번호 없이 열려요.</p>'
+      + '<div class="banner" style="margin-top:14px;word-break:break-all;font-size:13px">' + esc(link) + '</div>'
+      + '<p class="muted" style="font-size:13px;line-height:1.6">⚠ 이 주소는 선생님 열쇠예요. 학생에게는 보드를 만든 뒤 나오는 QR을 나눠 주세요. 주소를 잃어버려도 시트 메뉴 [' + esc(BN) + ' → 내 ' + esc(BN) + ' 열기]에서 다시 볼 수 있어요.</p>'
+      + '<div class="foot"><button class="btn" data-act="copy-teacher-link">주소 복사</button><button class="btn primary" data-act="welcome-new-board">첫 보드 만들기</button></div>');
   }
 
   function boardForm(b) {
@@ -386,11 +431,19 @@
     return h;
   }
   const driveThumb = id => 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz=w1200';
+  async function aiCall(prompt) {
+    const s = S.aiCfg || (S.aiCfg = await call('aiGetSettings', { token: tToken() }));
+    if (s.direct && window.ModamInstall) {
+      if (!s.key) throw new Error('AI 키가 아직 연결되지 않았어요. [AI 설정]에서 먼저 연결해 주세요.');
+      return ModamInstall.ai(s, prompt);
+    }
+    return call('aiRun', { token: tToken(), prompt: prompt });
+  }
   async function fileData(fid) {
     if (S.media.has(fid)) return S.media.get(fid);
     const token = S.mode === 'teacher' ? tToken() : S.student.token;
     const r = await call('getFile', { token: token, boardId: S.boardId, fileId: fid });
-    const url = 'data:' + r.mime + ';base64,' + r.data;
+    const url = r.url || ('data:' + r.mime + ';base64,' + r.data);
     S.media.set(fid, url);
     return url;
   }
@@ -816,7 +869,7 @@
       for (let i = 0; i < jobs.length; i++) {
         prog.innerHTML = '<p class="muted" style="margin-top:12px;font-size:13.5px">분석 중 ' + (i + 1) + '/' + jobs.length + ': ' + esc(jobs[i].title) + '</p><div class="progress"><i style="width:' + Math.round(i / jobs.length * 100) + '%"></i></div>';
         try {
-          const r = await call('aiRun', { token: tToken(), prompt: jobs[i].prompt });
+          const r = await aiCall(jobs[i].prompt);
           S.aiResults.push({ title: jobs[i].title, text: r.text });
           out.insertAdjacentHTML('beforeend', '<div class="card"><div class="row"><h3 style="margin:0">' + esc(jobs[i].title) + '</h3><span class="spacer"></span><button class="btn" data-act="ai-copy-one" data-i="' + (S.aiResults.length - 1) + '">복사</button></div><div class="result">' + md(r.text) + '</div></div>');
         } catch (e) { out.insertAdjacentHTML('beforeend', '<div class="banner warn">' + esc(jobs[i].title) + ': ' + esc(e.message) + '</div>'); if (/키|key|401|403/i.test(e.message)) break; }
@@ -846,7 +899,12 @@
       + '<div class="banner">ChatGPT Plus, Claude Pro 같은 <b>월 구독에는 API 사용이 들어 있지 않아요.</b> API는 따로 결제해요. 키 없이 쓰려면 AI 분석 화면의 [프롬프트 복사]를 이용하세요.</div>'
       + '<div class="banner">AI 분석을 하면 학생 글이 고른 AI 회사로 보내져요. 무료 사용량은 입력한 내용이 AI 개선에 쓰일 수 있으니 회사 약관을 확인해 주세요.</div>'
       + '<div class="row"><button class="btn danger" data-act="ai-clear">키 지우기</button><span class="spacer"></span><button class="btn" data-act="ai-test">연결 테스트</button><button class="btn primary" data-act="ai-save-set">저장</button></div></div>'
-      + '<div class="card"><h3>선생님 비밀번호 바꾸기</h3><div class="row"><input class="input" type="password" id="pwOld" placeholder="지금 비밀번호" style="flex:1;min-width:160px"><input class="input" type="password" id="pwNew" placeholder="새 비밀번호 (4글자 이상)" style="flex:1;min-width:160px"><button class="btn primary" data-act="pw-change">바꾸기</button></div><p class="muted" style="font-size:12.5px;margin-top:8px">비밀번호를 잊었다면 구글 시트 메뉴 [' + BN + ' → 선생님 비밀번호 바꾸기]에서 새로 정할 수 있어요.</p></div>'
+      + (API.mode === 'gas' ? '<div class="card"><h3>선생님 전용 주소</h3><p class="muted" style="font-size:14px;line-height:1.7">이 주소로 들어오면 어느 기기에서든 비밀번호 없이 선생님 화면이 열려요. 다른 사람에게 알려지면 [새 주소 만들기]로 바꿔 주세요.</p>'
+        + (teacherLink() ? '<div class="banner" style="margin-top:10px;word-break:break-all;font-size:13px">' + esc(teacherLink()) + '</div><div class="row"><button class="btn" data-act="copy-teacher-link">주소 복사</button><button class="btn danger" data-act="reset-key">새 주소 만들기</button></div>'
+          : '<p class="muted" style="font-size:13px;margin-top:8px">이 기기는 비밀번호로 들어왔어요. 전용 주소는 시트 메뉴 [' + esc(BN) + ' → 내 ' + esc(BN) + ' 열기]에서 볼 수 있어요.</p>') + '</div>' : '')
+      + '<div class="card"><h3>' + (S.teacher.hasPassword === false ? '비밀번호 정하기 (선택)' : '선생님 비밀번호 바꾸기') + '</h3><p class="muted" style="font-size:13.5px;margin-bottom:10px">전용 주소 대신 비밀번호로도 들어가고 싶을 때 정해요.</p><div class="row">'
+      + (S.teacher.hasPassword === false ? '' : '<input class="input" type="password" id="pwOld" placeholder="지금 비밀번호" style="flex:1;min-width:160px">')
+      + '<input class="input" type="password" id="pwNew" placeholder="새 비밀번호 (4글자 이상)" style="flex:1;min-width:160px"><button class="btn primary" data-act="pw-change">' + (S.teacher.hasPassword === false ? '정하기' : '바꾸기') + '</button></div></div>'
       + '<div class="card"><h3>정보</h3><p style="font-size:14px;line-height:1.8">화면 버전 ' + esc(CFG.version) + ', 데이터 처리 버전 ' + esc(S.teacher.version || '-') + '<br>모든 데이터는 선생님 구글 드라이브의 "' + BN + '" 폴더에 있어요.</p>'
       + (API.mode === 'demo' ? '<button class="btn danger" style="margin-top:12px" data-act="demo-reset">데모 데이터 처음으로 되돌리기</button>' : '') + '</div></div>';
     const sync = () => { const k = $('#aiProv input:checked').value; $('#aiKeyLink').href = P[k].url; $('#aiKeyLink').textContent = P[k].name + ' API 키 발급 페이지 열기'; $('#aiModel').placeholder = '기본값: ' + P[k].model; };
@@ -1005,7 +1063,7 @@
     },
     'ai-save-set': async () => {
       try {
-        const r = await call('aiSaveSettings', { token: tToken(), provider: $('#aiProv input:checked').value, model: $('#aiModel').value, key: $('#aiKey').value });
+        S.aiCfg = null; const r = await call('aiSaveSettings', { token: tToken(), provider: $('#aiProv input:checked').value, model: $('#aiModel').value, key: $('#aiKey').value });
         $('#aiKey').value = ''; $('#aiKey').placeholder = r.hasKey ? '저장되어 있어요 (바꾸려면 새로 붙여 넣기)' : '발급받은 키를 붙여 넣어요';
         toast('저장했어요.');
       } catch (e) { toast(e.message); }
@@ -1013,16 +1071,34 @@
     'ai-test': async el => {
       el.disabled = true;
       try {
-        await call('aiSaveSettings', { token: tToken(), provider: $('#aiProv input:checked').value, model: $('#aiModel').value, key: $('#aiKey').value });
+        S.aiCfg = null; await call('aiSaveSettings', { token: tToken(), provider: $('#aiProv input:checked').value, model: $('#aiModel').value, key: $('#aiKey').value });
         $('#aiKey').value = '';
-        const r = await call('aiRun', { token: tToken(), prompt: '연결 테스트입니다. "연결 성공"이라고만 답해 주세요.' });
+        S.aiCfg = null;
+        const r = await aiCall('연결 테스트입니다. "연결 성공"이라고만 답해 주세요.');
         toast('연결됐어요! (' + r.model + ')', 3500);
       } catch (e) { toast(e.message, 5000); }
       el.disabled = false;
     },
-    'ai-clear': async () => { await call('aiSaveSettings', { token: tToken(), provider: $('#aiProv input:checked').value, model: $('#aiModel').value, clearKey: true }); toast('키를 지웠어요.'); renderSettings(); },
+    'ai-clear': async () => { S.aiCfg = null; await call('aiSaveSettings', { token: tToken(), provider: $('#aiProv input:checked').value, model: $('#aiModel').value, clearKey: true }); toast('키를 지웠어요.'); renderSettings(); },
     'pw-change': async () => {
-      try { await call('changeTeacherPassword', { token: tToken(), oldPassword: $('#pwOld').value, newPassword: $('#pwNew').value }); $('#pwOld').value = $('#pwNew').value = ''; toast('비밀번호를 바꿨어요.'); }
+      try {
+        await call('changeTeacherPassword', { token: tToken(), oldPassword: $('#pwOld') ? $('#pwOld').value : '', newPassword: $('#pwNew').value });
+        S.teacher.hasPassword = true; API.store.set(API.key('teacher'), S.teacher);
+        toast('비밀번호를 정했어요.'); renderSettings();
+      } catch (e) { toast(e.message); }
+    },
+    'auto-update': async el => {
+      el.disabled = true; el.textContent = '업데이트하는 중…';
+      try {
+        const v = await ModamInstall.update({ scriptId: S.ping.scriptId, deployId: S.ping.deployId });
+        toast(v + ' 버전으로 바꿨어요.', 3500); renderHome();
+      } catch (e) { el.disabled = false; el.textContent = '바로 업데이트'; toast(/usersettings|has not enabled|not been used|disabled/i.test(e.message) ? '구글 설정에서 "Google Apps Script API" 스위치를 켠 뒤 다시 눌러 주세요: script.google.com/home/usersettings' : e.message, 6000); }
+    },
+    'copy-teacher-link': () => copy(teacherLink(), '선생님 전용 주소를 복사했어요.'),
+    'welcome-new-board': () => { closeModal(); newBoard(); },
+    'reset-key': async () => {
+      if (!await confirmBox('새 주소를 만들까요? 예전 선생님 주소로는 더 이상 들어올 수 없어요. 학생 QR은 그대로예요.', '새로 만들기')) return;
+      try { const r = await call('resetTeacherKey', { token: tToken() }); S.teacher.key = r.key; API.store.set(API.key('teacher'), S.teacher); renderSettings(); toast('새 주소를 만들었어요. 즐겨찾기를 바꿔 주세요.', 4000); }
       catch (e) { toast(e.message); }
     },
     'demo-reset': async () => {

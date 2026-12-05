@@ -438,3 +438,17 @@ textarea.input { height: auto; min-height: 110px; padding: 12px 14px; line-heigh
   .lp-in { padding: 64px 18px 70px; }
 }
 @media (prefers-reduced-motion: reduce) { .lp-b, .lp-qr { animation: none; } .lp-main:hover, .lp-main:active { transform: none; } }
+
+/* 자동 설치 화면 */
+.inst { max-width: 520px; }
+.inst-steps { list-style: none; counter-reset: s; margin: 22px 0 20px; padding: 0; display: grid; gap: 10px; }
+.inst-steps li { counter-increment: s; position: relative; padding: 12px 14px 12px 52px; border: 1px solid var(--line, #E3E6F3); border-radius: 14px; background: #fff; transition: border-color .2s, background .2s; }
+.inst-steps li::before { content: counter(s); position: absolute; left: 14px; top: 50%; transform: translateY(-50%); width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 14px; background: #EEF0FA; color: #3A47B8; }
+.inst-steps li b { display: block; font-size: 15.5px; }
+.inst-steps li span { display: block; font-size: 13.5px; color: #5B6190; margin-top: 2px; }
+.inst-steps li.now { border-color: #3A47B8; background: #F5F6FE; }
+.inst-steps li.done::before { content: '✓'; background: #3A47B8; color: #fff; }
+.inst-wait { display: flex; align-items: center; gap: 10px; justify-content: center; padding: 14px; font-weight: 600; color: #3A47B8; }
+.inst-wait .spin { width: 18px; height: 18px; border: 2.5px solid #C9CEF2; border-top-color: #3A47B8; border-radius: 50%; animation: instspin .8s linear infinite; }
+@keyframes instspin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .inst-wait .spin { animation-duration: 2.4s; } }

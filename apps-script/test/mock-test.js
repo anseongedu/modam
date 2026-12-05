@@ -10,7 +10,8 @@ class Range { constructor(sh, r, c, nr, nc) { Object.assign(this, { sh, r, c, nr
   setValues(v) { v.forEach((row, i) => row.forEach((x, j) => this.sh.set(this.r + i, this.c + j, x))); return this; }
   setValue(x) { this.sh.set(this.r, this.c, x); return this; }
   setFontWeight() { return this; } setBackground() { return this; } }
-class Sheet { constructor(name) { this.name = name; this.data = []; }
+let sidn = 0;
+class Sheet { constructor(name) { this.name = name; this.data = []; this.sid = ++sidn; }
   set(r, c, x) { if (typeof x === 'string' && x[0] === "'") x = x.slice(1); else if (typeof x === 'string' && x[0] === '=') x = '#FORMULA!'; while (this.data.length < r) this.data.push([]); this.data[r - 1][c - 1] = x; }
   getName() { return this.name; } setName(n) { this.name = n; } getLastRow() { return this.data.length; }
   getRange(r, c, nr, nc) { return new Range(this, r, c, nr, nc); }
@@ -35,10 +36,10 @@ const ctx = {
     DigestAlgorithm: { SHA_256: 'sha256' }, Charset: { UTF_8: 'utf8' },
     computeDigest: (a, s) => [...crypto.createHash('sha256').update(s, 'utf8').digest()].map(b => b > 127 ? b - 256 : b),
     base64Decode: s => [...Buffer.from(s, 'base64')], base64Encode: b => Buffer.from(b.map(x => x & 255)).toString('base64'),
-    newBlob: (bytes, mime, name) => ({ bytes, mime, name, getBytes: () => bytes, getContentType: () => mime }),
+    newBlob: (bytes, mime, name) => ({ bytes, mime, name, getBytes: () => bytes, getContentType: () => mime, getName: () => name }),
     formatDate: () => '2026-12-03'
   },
-  PropertiesService: { getScriptProperties: () => ({ getProperty: k => store[k] ?? null, setProperty: (k, v) => { store[k] = String(v); }, setProperties: o => Object.assign(store, o), deleteProperty: k => delete store[k] }) },
+  PropertiesService: { getScriptProperties: () => ({ getProperty: k => store[k] ?? null, setProperty: (k, v) => { store[k] = String(v); }, setProperties: o => Object.assign(store, o), deleteProperty: k => delete store[k], deleteAllProperties: () => Object.keys(store).forEach(k => delete store[k]) }) },
   CacheService: { getScriptCache: () => ({ get: k => cache[k] ?? null, put: (k, v) => { cache[k] = v; }, remove: k => delete cache[k] }) },
   LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
   SpreadsheetApp: { openById: id => sheetsById[id], create: n => new SS(n), getActiveSpreadsheet: () => ACTIVE },
@@ -48,7 +49,7 @@ const ctx = {
   ScriptApp: { getService: () => ({ getUrl: () => LIVE_URL }), getScriptId: () => 'SCRIPT1', getOAuthToken: () => 'tok' },
   UrlFetchApp: { fetch: (url, o) => {
     if (url.indexOf('raw.githubusercontent.com') >= 0) {
-      const body = url.indexOf('Code.gs') >= 0 ? "const APP_VERSION = '9.9.9';\n// code" : "const SETUP_VERSION = '1.3.0';\n// setup";
+      const body = url.indexOf('Code.gs') >= 0 ? "const APP_VERSION = '9.9.9';\n// code" : "const SETUP_VERSION = '1.4.0';\n// setup";
       return { getResponseCode: () => 200, getContentText: () => body };
     }
     if (url.indexOf('/exec?api=ping') >= 0) return { getResponseCode: () => 200, getContentText: () => JSON.stringify({ ok: true, version: '1.3.0' }) };
@@ -63,9 +64,52 @@ const ctx = {
   } },
   DocumentApp: { create: n => { const d = { id: nid('doc'), getBody: () => ({ appendParagraph: () => ({ setHeading() {} }) }), saveAndClose() {}, getUrl: () => 'https://docs/x', getId() { return this.id; } }; files[d.id] = new File(d.id, n, 0); return d; }, ParagraphHeading: {} }
 };
+// ── 자동 설치(drive.file + 고급 서비스) 흉내: ADV=1 node apps-script/test/mock-test.js
+const ADV = !!process.env.ADV;
+if (ADV) {
+  const deny = name => new Proxy({}, { get: (t, k) => { throw new Error(name + '.' + String(k) + ' 는 자동 설치에서 쓰면 안 돼요'); } });
+  ctx.SpreadsheetApp = deny('SpreadsheetApp'); ctx.DriveApp = deny('DriveApp'); ctx.DocumentApp = deny('DocumentApp');
+  const props = ss => ({ spreadsheetId: ss.id, sheets: ss.sheets.map(s => ({ properties: { sheetId: s.sid, title: s.name } })) });
+  const parseA1 = a1 => {
+    const m = a1.match(/^'((?:[^']|'')*)'(?:!([A-Z]+)(\d+)(?::([A-Z]+)(\d+))?)?$/);
+    if (!m) throw new Error('A1 이상: ' + a1);
+    const col = x => x.split('').reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0);
+    return { name: m[1].replace(/''/g, "'"), c: m[2] ? col(m[2]) : 1, r: m[3] ? Number(m[3]) : 1 };
+  };
+  const sheetBy = (id, name) => sheetsById[id].sheets.find(s => s.name === name);
+  const rawSet = (sh, r, c, x) => { while (sh.data.length < r) sh.data.push([]); sh.data[r - 1][c - 1] = x; };
+  ctx.Sheets = { Spreadsheets: {
+    create: res => props(new SS(res.properties.title)),
+    get: id => props(sheetsById[id]),
+    batchUpdate: (res, id) => { const ss = sheetsById[id]; res.requests.forEach(q => {
+      if (q.addSheet) ss.insertSheet(q.addSheet.properties.title);
+      if (q.deleteSheet) ss.sheets = ss.sheets.filter(s => s.sid !== q.deleteSheet.sheetId);
+      if (q.updateSpreadsheetProperties) ss.name = q.updateSpreadsheetProperties.properties.title;
+      if (q.updateSheetProperties && q.updateSheetProperties.fields === 'title') ss.sheets.find(s => s.sid === q.updateSheetProperties.properties.sheetId).name = q.updateSheetProperties.properties.title;
+      if (q.deleteDimension) { const d = q.deleteDimension.range; ss.sheets.find(s => s.sid === d.sheetId).data.splice(d.startIndex, d.endIndex - d.startIndex); }
+    }); return {}; },
+    Values: {
+      get: (id, a1) => { const sh = sheetBy(id, parseA1(a1).name); return { values: sh.data.map(r => Array.from(r, x => x === undefined ? '' : x)) }; },
+      update: (res, id, a1, o) => { assert0(o.valueInputOption === 'RAW'); const p = parseA1(a1), sh = sheetBy(id, p.name); res.values.forEach((row, i) => row.forEach((x, j) => rawSet(sh, p.r + i, p.c + j, x))); return {}; },
+      append: (res, id, a1, o) => { assert0(o.valueInputOption === 'RAW'); const sh = sheetBy(id, parseA1(a1).name); res.values.forEach(row => { const r = sh.data.length + 1; row.forEach((x, j) => rawSet(sh, r, j + 1, x)); }); return {}; }
+    } } };
+  const assert0 = c => { if (!c) throw new Error('RAW로 저장해야 해요'); };
+  ctx.Drive = {
+    Files: {
+      create: (res, blob) => {
+        if (res.mimeType === 'application/vnd.google-apps.folder') { const f = new Folder(res.name); f.parent = (res.parents || [])[0]; return { id: f.id }; }
+        const f = new File(nid('fi'), res.name, blob ? blob.bytes.length : 0, blob); f.parents = res.parents || []; f.mime = res.mimeType; files[f.id] = f; return { id: f.id };
+      },
+      get: (id, o) => { const f = files[id] || folders[id]; return { parents: f.parents || (f.parent ? [f.parent] : []), size: String(f.size || 0), thumbnailLink: 'https://lh3.googleusercontent.com/' + id + '=s220' }; },
+      update: (res, id, media, o) => { if (o && o.addParents) files[id].parents = [o.addParents]; return {}; },
+      list: o => { const m = o.q.match(/^'([^']+)' in parents and name = '((?:[^'\\]|\\.)*)'/); const n = m[2].replace(/\\(.)/g, '$1'); return { files: Object.values(folders).filter(f => f.parent === m[1] && f.name === n).map(f => ({ id: f.id })) }; }
+    },
+    Permissions: { create: () => ({}) }
+  };
+}
 vm.createContext(ctx);
 const src = ['Code.gs', 'Setup.gs'].map(f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8')).join('\n');
-vm.runInContext(src + '\nthis.__api = { doPost, doGet, ensureSheet_, setTeacherPassword_, H, st_setup, st_status, st_register, st_editorUrl, st_updateInfo, st_liveVersion };', ctx);
+vm.runInContext(src + '\nthis.__api = { doPost, doGet, ensureSheet_, setTeacherPassword_, H, st_status, st_register, st_editorUrl, st_updateInfo, st_liveVersion };', ctx);
 const api = ctx.__api;
 const call = (action, data) => { const r = JSON.parse(api.doPost({ postData: { contents: JSON.stringify(Object.assign({ action }, data)) } }).s); return r; };
 const ok = (action, data) => { const r = call(action, data); if (!r.ok) throw new Error(action + ': ' + r.error); return r.data; };
@@ -151,35 +195,75 @@ assert(ok('boardInfo', { boardId: b.id }).theme === 'neon', '테마 변경');
 const pf = ok('portfolio', { token: T, rosterId: ro.id, memberIds: ro.members.map(m => m.id) });
 assert(pf[0].items.length === 2 && pf[1].items.length === 1, '학생별 모아보기');
 ok('aiSaveSettings', { token: T, provider: 'gemini', key: 'k' });
-assert(ok('aiRun', { token: T, prompt: 'hi' }).text.includes('[#1]'), 'AI 호출');
-assert(ok('getFile', { token: S1.token, boardId: b.id, fileId: p1.attachments[0].id }).data === Buffer.from('png').toString('base64'), '이미지 대체 전달');
+if (!ADV) {
+  assert(ok('aiRun', { token: T, prompt: 'hi' }).text.includes('[#1]'), 'AI 호출');
+  assert(ok('getFile', { token: S1.token, boardId: b.id, fileId: p1.attachments[0].id }).data === Buffer.from('png').toString('base64'), '이미지 대체 전달');
+} else {
+  const ai = ok('aiGetSettings', { token: T });
+  assert(ai.direct && ai.key === 'k', '자동 설치: AI는 선생님 브라우저에서 바로 호출');
+  assert(/=s1600$/.test(ok('getFile', { token: S1.token, boardId: b.id, fileId: p1.attachments[0].id }).url), '자동 설치: 이미지 미리보기 주소 전달');
+  const doc = ok('saveDoc', { token: T, title: '분석', text: '# 제목\n본문' });
+  assert(/docs\.google\.com\/document/.test(doc.url), '자동 설치: 분석 결과를 구글 문서로 저장');
+}
 assert(!call('listRosters', { token: S1.token }).ok, '학생은 선생님 기능 못 씀');
 assert(api.doGet({ parameter: { b: b.id } }).s.includes('?s=DEPLOYXYZ&b=' + b.id), '웹앱 주소는 공통 화면으로 이동');
 ok('archiveBoard', { token: T, boardId: fb.id });
 assert(ok('listBoards', { token: T }).length === 1, '보드 보관');
 
-console.log('11. 원클릭 설치');
+if (ADV) {
+  console.log('11. 자동 설치: 주소를 처음 열면 드라이브에 폴더·시트가 생김');
+  Object.keys(store).forEach(k => delete store[k]);
+  LIVE_URL = 'https://script.google.com/macros/s/AUTODEP/exec';
+  const first = api.doGet({ parameter: {} }).s;
+  const m = sheetsById[store.MASTER_ID];
+  assert(m && m.name.indexOf('모담 데이터') === 0 && m.getSheetByName('boards') && !m.getSheetByName('Sheet1'), '데이터 시트가 새로 만들어짐');
+  assert(files[store.MASTER_ID].parents[0] === store.ROOT_ID && folders[store.ROOT_ID].name === '모담', '"모담" 폴더 안으로 옮겨짐');
+  assert(first.indexOf('#k=' + store.TEACHER_KEY + '&new=1') >= 0 && store.DEPLOY_ID === 'AUTODEP', '선생님 화면으로 열쇠와 함께 이동');
+  const K = ok('teacherLogin', { key: store.TEACHER_KEY }).token;
+  const nb = ok('createBoard', { token: K, board: { title: '첫 보드', layout: 'wall', entry: 'free' } });
+  const pg = ok('ping', {});
+  assert(nb.id && pg.install === 'auto' && pg.scriptId === 'SCRIPT1' && pg.deployId === 'AUTODEP', '보드 만들기 + 업데이트용 정보');
+  console.log('\n자동 설치 검사 통과 ✅');
+  process.exit(0);
+}
+console.log('11. 간편 설치 (배포 후 주소 클릭 한 번)');
 Object.keys(store).forEach(k => delete store[k]);
 ACTIVE = new SS('사본');
-assert(!api.st_status().ready && !api.st_status().hasPw, '설치 전 상태');
-let threw = false; try { api.st_setup('12'); } catch (e) { threw = true; }
-assert(threw, '짧은 비밀번호 거부');
-const st1 = api.st_setup('abcd');
-assert(st1.ready && st1.hasPw && !st1.deployed, '비밀번호·폴더·시트 준비');
-assert(ACTIVE.getSheetByName('boards') && ACTIVE.name.indexOf('모담') === 0, '데이터 시트와 이름');
+assert(!api.st_status().ready && !api.st_status().deployed, '설치 전 상태');
+assert(!call('listBoards', {}).ok, '설치 전에는 요청이 막힘');
 assert(api.st_editorUrl() === 'https://script.google.com/d/SCRIPT1/edit', '편집기 열기 주소');
 LIVE_URL = 'https://script.google.com/macros/s/DEVHEAD/dev';
 assert(api.doGet({ parameter: {} }).s.indexOf('테스트 주소') >= 0 && !store.DEPLOY_ID, '테스트 주소로 열면 안내만');
 LIVE_URL = 'https://script.google.com/macros/s/NEWDEP/exec';
-assert(api.doGet({ parameter: {} }).s.indexOf('?s=NEWDEP') >= 0 && store.DEPLOY_ID === 'NEWDEP', '웹 앱 주소를 처음 열면 자동으로 기억');
-assert(api.st_status().deployed && api.st_status().url.endsWith('?s=NEWDEP'), '설치 창이 완료를 알아챔');
+const first = api.doGet({ parameter: {} }).s;
+assert(store.MASTER_ID && store.ROOT_ID && store.DEPLOY_ID === 'NEWDEP' && store.TEACHER_KEY, '주소를 처음 열면 폴더·시트·주소·열쇠가 자동으로 생김');
+assert(first.indexOf('#k=' + store.TEACHER_KEY + '&new=1') >= 0, '선생님 화면으로 열쇠와 함께 이동');
+assert(ACTIVE.getSheetByName('boards') && ACTIVE.name.indexOf('모담') === 0, '사본 시트가 데이터 창고가 됨');
+assert(api.doGet({ parameter: {} }).s.indexOf('#k=') < 0, '두 번째 방문부터는 열쇠를 주소에 싣지 않음');
 LIVE_URL = 'https://script.google.com/macros/s/OTHER/exec';
 api.doGet({ parameter: {} });
 assert(store.DEPLOY_ID === 'NEWDEP', '이미 기억한 주소는 바뀌지 않음');
+const KT = ok('teacherLogin', { key: store.TEACHER_KEY });
+assert(KT.token && KT.hasPassword === false, '열쇠로 비밀번호 없이 로그인');
+assert(!call('teacherLogin', { key: 'wrong' }).ok, '틀린 열쇠 거부');
+assert(/비밀번호를 정하지 않았/.test(call('teacherLogin', { password: 'abcd' }).error), '비밀번호 없을 때 안내');
+ok('changeTeacherPassword', { token: KT.token, newPassword: 'abcd' });
+assert(ok('teacherLogin', { password: 'abcd' }).token, '나중에 비밀번호를 정하면 비밀번호로도 로그인');
+const oldKey = store.TEACHER_KEY;
+const nk = ok('resetTeacherKey', { token: KT.token }).key;
+assert(nk !== oldKey && !call('teacherLogin', { key: oldKey }).ok, '열쇠를 새로 만들면 예전 주소는 막힘');
+assert(api.st_status().url.endsWith('#k=' + nk), '메뉴 [내 모담 열기]가 새 주소를 보여 줌');
 delete store.DEPLOY_ID;
-assert(api.st_register('https://script.google.com/macros/s/MANUAL1/exec').url.endsWith('?s=MANUAL1'), '직접 배포 주소 등록');
+assert(api.st_register('https://script.google.com/macros/s/MANUAL1/exec').url.indexOf('?s=MANUAL1#k=') >= 0, '예비: 주소 직접 등록');
 console.log('12. 업데이트 도우미');
 const ui = api.st_updateInfo();
 assert(ui.needCode && !ui.needSetup && ui.remoteApp === '9.9.9' && ui.code.indexOf('// code') > 0, '바뀐 파일만 골라 복사 버튼으로 보여 줌');
 assert(api.st_liveVersion() === '1.3.0', '배포된 주소의 실제 버전 확인');
+console.log('13. 설정값이 따라온 사본');
+const tplMaster = store.MASTER_ID, tplKey = store.TEACHER_KEY;
+ACTIVE = new SS('사본 2');
+LIVE_URL = 'https://script.google.com/macros/s/COPY2/exec';
+const c2 = api.doGet({ parameter: {} }).s;
+assert(store.MASTER_ID === ACTIVE.getId() && store.MASTER_ID !== tplMaster, '사본은 자기 시트를 새 데이터 창고로 씀');
+assert(store.DEPLOY_ID === 'COPY2' && store.TEACHER_KEY !== tplKey && c2.indexOf('&new=1') >= 0, '사본은 새 주소·새 열쇠로 시작');
 console.log('\n모든 검사 통과 ✅');

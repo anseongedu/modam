@@ -6,7 +6,7 @@
  * 화면(프런트엔드)은 GitHub Pages에 있고, 이 스크립트와 주고받기만 합니다.
  */
 
-const APP_VERSION = '1.3.0';
+const APP_VERSION = '1.5.0';
 const APP_NAME = '모담';
 
 // ▼ 배포하는 개발자가 한 번만 바꾸는 값 (선생님은 건드리지 않아요)
@@ -33,18 +33,25 @@ const H = {
 
 function doGet(e) {
   const p = (e && e.parameter) || {};
-  if (p.api === 'ping') return json_({ ok: true, version: APP_VERSION, ready: isReady_() });
+  if (p.api === 'ping') return json_({ ok: true, version: APP_VERSION, ready: isReady_(), install: ADV_() ? 'auto' : 'copy' });
   const page = (msg) => HtmlService.createHtmlOutput('<meta name="viewport" content="width=device-width,initial-scale=1"><div style="font-family:sans-serif;padding:40px;line-height:1.7;max-width:520px;margin:auto">' + msg + '</div>').setTitle(APP_NAME);
   const live = (ScriptApp.getService().getUrl() || '').match(/\/s\/([^/]+)\/(exec|dev)/);
   if (live && live[2] === 'dev') return page('<h2>테스트 주소예요</h2><p>지금 연 주소는 선생님만 볼 수 있는 <b>테스트 주소</b>라서 학생은 들어올 수 없어요.</p><p>편집기에서 <b>[배포 → 새 배포]</b>로 만든 뒤, 마지막 창의 <b>웹 앱 주소</b>를 눌러 주세요.</p>');
-  if (live && live[2] === 'exec' && !props_().getProperty('DEPLOY_ID')) {
-    // 선생님이 직접 배포한 뒤 웹 앱 주소를 처음 열면, 그 주소를 자동으로 기억해요 (복사·붙여넣기 필요 없음)
-    props_().setProperty('DEPLOY_ID', live[1]);
-    try { writeStartSheet_(); } catch (err) { /* 시작하기 시트가 없어도 괜찮아요 */ }
+  let welcome = '';
+  if (live && live[2] === 'exec') {
+    // 배포 직후 선생님이 웹 앱 주소를 처음 누르면: 폴더·데이터 시트를 자동으로 만들고, 주소를 기억하고, 선생님 열쇠를 발급해요.
+    withLock_(() => {
+      const pr = props_();
+      guardCopy_();
+      if (!isReady_()) { autoSetup_(); welcome = pr.getProperty('TEACHER_KEY'); }
+      if (!pr.getProperty('DEPLOY_ID')) { pr.setProperty('DEPLOY_ID', live[1]); welcome = welcome || pr.getProperty('TEACHER_KEY'); }
+    });
+    if (welcome) { try { writeStartSheet_(); } catch (err) { /* 시작하기 시트가 없어도 괜찮아요 */ } }
   }
   const id = deploymentId_();
   let url = FRONTEND_URL + '?s=' + encodeURIComponent(id);
   if (p.b) url += '&b=' + encodeURIComponent(p.b);
+  if (welcome) url += '#k=' + encodeURIComponent(welcome) + '&new=1';
   const html = '<meta name="viewport" content="width=device-width,initial-scale=1">'
     + '<div style="font-family:sans-serif;padding:40px;text-align:center">'
     + '<p>' + APP_NAME + '(으)로 이동하고 있어요…</p><p><a target="_top" href="' + url + '">이동하지 않으면 여기를 누르세요</a></p></div>'
@@ -58,7 +65,7 @@ function doPost(e) {
     const req = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     const fn = ACTIONS[req.action];
     if (!fn) throw new Error('알 수 없는 요청이에요: ' + req.action);
-    if (!isReady_() && req.action !== 'ping') throw new Error('아직 처음 설정이 끝나지 않았어요. 시트의 [▶ 1분 만에 시작하기] 버튼을 먼저 눌러 주세요.');
+    if (!isReady_() && req.action !== 'ping') throw new Error('아직 처음 설정이 끝나지 않았어요. 배포한 뒤 웹 앱 주소를 한 번 눌러 주세요.');
     return json_({ ok: true, data: fn(req) });
   } catch (err) {
     return json_({ ok: false, error: String(err && err.message || err) });
@@ -66,8 +73,8 @@ function doPost(e) {
 }
 
 const ACTIONS = {
-  ping: () => ({ version: APP_VERSION, ready: isReady_() }),
-  teacherLogin, boardInfo, join, listPosts, createPost, heart, deletePost,
+  ping: () => ({ version: APP_VERSION, ready: isReady_(), install: ADV_() ? 'auto' : 'copy', scriptId: ADV_() ? ScriptApp.getScriptId() : '', deployId: ADV_() ? (props_().getProperty('DEPLOY_ID') || '') : '' }),
+  teacherLogin, resetTeacherKey, boardInfo, join, listPosts, createPost, heart, deletePost,
   approvePost: r => (needTeacher_(r), setPostStatus_(r.boardId, r.postId, 'visible')),
   getFile,
   listBoards: r => (needTeacher_(r), boards_().filter(b => !b.archived).map(publicBoard_)),
@@ -86,20 +93,63 @@ const ACTIONS = {
 function teacherLogin(r) {
   failGuard_('teacher');
   const pr = props_();
-  if (hash_(String(r.password || ''), pr.getProperty('TEACHER_SALT')) !== pr.getProperty('TEACHER_HASH')) {
+  const okKey = r.key && pr.getProperty('TEACHER_KEY') && String(r.key) === pr.getProperty('TEACHER_KEY');
+  const okPw = r.password && pr.getProperty('TEACHER_HASH') && hash_(String(r.password), pr.getProperty('TEACHER_SALT')) === pr.getProperty('TEACHER_HASH');
+  if (!okKey && !okPw) {
     failCount_('teacher');
-    throw new Error('선생님 비밀번호가 맞지 않아요.');
+    throw new Error(r.key ? '선생님 전용 주소가 바뀌었어요. 시트 메뉴 [' + APP_NAME + ' → 내 ' + APP_NAME + ' 열기]에서 새 주소를 받아 주세요.'
+      : (pr.getProperty('TEACHER_HASH') ? '선생님 비밀번호가 맞지 않아요.' : '아직 비밀번호를 정하지 않았어요. 즐겨찾기한 선생님 전용 주소로 들어와 주세요.'));
   }
   failReset_('teacher');
-  return { token: newSession_({ role: 'teacher' }), version: APP_VERSION };
+  return { token: newSession_({ role: 'teacher' }), version: APP_VERSION, hasPassword: !!pr.getProperty('TEACHER_HASH') };
 }
 
 function changeTeacherPassword(r) {
   needTeacher_(r);
   const pr = props_();
-  if (hash_(String(r.oldPassword || ''), pr.getProperty('TEACHER_SALT')) !== pr.getProperty('TEACHER_HASH')) throw new Error('지금 비밀번호가 맞지 않아요.');
+  if (pr.getProperty('TEACHER_HASH') && hash_(String(r.oldPassword || ''), pr.getProperty('TEACHER_SALT')) !== pr.getProperty('TEACHER_HASH')) throw new Error('지금 비밀번호가 맞지 않아요.');
   setTeacherPassword_(String(r.newPassword || ''));
   return true;
+}
+
+// 선생님 전용 주소의 열쇠를 새로 만들어요 (예전 주소는 더 이상 안 열려요)
+function resetTeacherKey(r) {
+  needTeacher_(r);
+  return { key: newTeacherKey_() };
+}
+
+function newTeacherKey_() {
+  const key = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '').slice(0, 32);
+  props_().setProperty('TEACHER_KEY', key);
+  return key;
+}
+
+/** 처음 설치: 드라이브 폴더, 데이터 시트, 선생님 열쇠 만들기 */
+// 템플릿을 복사할 때 예전 설정값이 따라오면 새 사본으로 깨끗이 시작해요.
+function guardCopy_() {
+  const pr = props_(), mid = pr.getProperty('MASTER_ID');
+  if (!mid) return;
+  let ss = null;
+  try { ss = SSX().getActiveSpreadsheet(); } catch (e) { ss = null; }
+  if (ss && ss.getId() !== mid) pr.deleteAllProperties();
+}
+
+function autoSetup_() {
+  const pr = props_();
+  let ss = null;
+  try { ss = SSX().getActiveSpreadsheet(); } catch (e) { ss = null; }
+  if (!ss) ss = SSX().create(APP_NAME + ' 데이터 (지우지 마세요)');
+  ensureSheet_(ss, 'boards', H.boards);
+  ensureSheet_(ss, 'rosters', H.rosters);
+  ensureSheet_(ss, 'members', H.members);
+  ['시트1', 'Sheet1'].forEach(n => { const s = ss.getSheetByName(n); if (s && s.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(s); });
+  let root = null;
+  try { root = pr.getProperty('ROOT_ID') ? DRX().getFolderById(pr.getProperty('ROOT_ID')) : null; } catch (e) { root = null; }
+  if (!root) root = DRX().createFolder(APP_NAME);
+  DRX().getFileById(ss.getId()).moveTo(root);
+  ss.rename(APP_NAME + ' 데이터 (지우지 마세요)');
+  pr.setProperties({ MASTER_ID: ss.getId(), ROOT_ID: root.getId() });
+  if (!pr.getProperty('TEACHER_KEY')) newTeacherKey_();
 }
 
 function boardInfo(r) {
@@ -173,7 +223,7 @@ function createPost(r) {
   if (!text && !files.length) throw new Error('글이나 사진을 넣어 주세요.');
   const cols = b.columns || [];
   const col = b.layout === 'columns' ? Math.max(0, Math.min(cols.length - 1, Number(r.col) || 0)) : 0;
-  const folder = DriveApp.getFolderById(b.filesFolderId);
+  const folder = DRX().getFolderById(b.filesFolderId);
   const atts = files.map(f => saveUpload_(folder, f));
   const filtered = b.filterOn && hasBadWord_(text, b.extraWords);
   const post = {
@@ -243,7 +293,7 @@ function saveUpload_(folder, f) {
   const mime = String(f.mime || 'application/octet-stream');
   const name = String(f.name || 'file').replace(/[\\/:*?"<>|]/g, '_').slice(0, 80);
   const file = folder.createFile(Utilities.newBlob(bytes, mime, name));
-  try { file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (e) { /* 학교 계정 정책으로 막히면 getFile로 대신 보여줌 */ }
+  try { file.setSharing(DRX().Access.ANYONE_WITH_LINK, DRX().Permission.VIEW); } catch (e) { /* 학교 계정 정책으로 막히면 getFile로 대신 보여줌 */ }
   const kind = mime.indexOf('image/') === 0 ? 'image' : mime.indexOf('video/') === 0 ? 'video' : mime === 'application/pdf' ? 'pdf' : 'file';
   return { id: file.getId(), name: name, mime: mime, size: bytes.length, kind: kind };
 }
@@ -253,11 +303,12 @@ function getFile(r) {
   const s = session_(r.token);
   const b = board_(r.boardId);
   if (s.role !== 'teacher' && s.boardId !== b.id) throw new Error('권한이 없어요.');
-  const file = DriveApp.getFileById(r.fileId);
+  const file = DRX().getFileById(r.fileId);
   const parents = file.getParents();
   let ok = false;
   while (parents.hasNext()) if (parents.next().getId() === b.filesFolderId) ok = true;
   if (!ok) throw new Error('이 보드의 파일이 아니에요.');
+  if (ADV_()) { const t = file.getThumbnail(); if (!t) throw new Error('미리보기를 만들 수 없는 파일이에요.'); return { url: t.replace(/=s\d+$/, '=s1600') }; }
   if (file.getSize() > 5 * 1024 * 1024) throw new Error('파일이 커서 미리보기를 할 수 없어요.');
   const blob = file.getBlob();
   return { mime: blob.getContentType(), data: Utilities.base64Encode(blob.getBytes()) };
@@ -270,12 +321,12 @@ function createBoard(r) {
   const d = r.board || {};
   const title = String(d.title || '').trim().slice(0, 60);
   if (!title) throw new Error('보드 제목을 적어 주세요.');
-  const root = DriveApp.getFolderById(props_().getProperty('ROOT_ID'));
+  const root = DRX().getFolderById(props_().getProperty('ROOT_ID'));
   const stamp = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd');
   const folder = root.createFolder('보드 - ' + title + ' (' + stamp + ')');
   const files = folder.createFolder('첨부파일');
-  const ss = SpreadsheetApp.create(title + ' 게시물');
-  DriveApp.getFileById(ss.getId()).moveTo(folder);
+  const ss = SSX().create(title + ' 게시물');
+  DRX().getFileById(ss.getId()).moveTo(folder);
   const sh = ss.getSheets()[0];
   sh.setName('posts');
   sh.getRange(1, 1, 1, H.posts.length).setValues([H.posts]).setFontWeight('bold');
@@ -402,7 +453,9 @@ function boardPostsForAnalysis(r) {
 function aiGetSettings(r) {
   needTeacher_(r);
   const pr = props_();
-  return { provider: pr.getProperty('AI_PROVIDER') || 'gemini', model: pr.getProperty('AI_MODEL') || '', hasKey: !!pr.getProperty('AI_KEY') };
+  const out = { provider: pr.getProperty('AI_PROVIDER') || 'gemini', model: pr.getProperty('AI_MODEL') || '', hasKey: !!pr.getProperty('AI_KEY') };
+  if (ADV_()) { out.direct = true; out.key = pr.getProperty('AI_KEY') || ''; }
+  return out;
 }
 
 function aiSaveSettings(r) {
@@ -457,9 +510,10 @@ function aiRun(r) {
 
 function saveDoc(r) {
   needTeacher_(r);
-  const root = DriveApp.getFolderById(props_().getProperty('ROOT_ID'));
+  const root = DRX().getFolderById(props_().getProperty('ROOT_ID'));
   const it = root.getFoldersByName('AI 분석 결과');
   const folder = it.hasNext() ? it.next() : root.createFolder('AI 분석 결과');
+  if (ADV_()) return { url: advDoc_(String(r.title || 'AI 분석').slice(0, 100), r.text, folder) };
   const doc = DocumentApp.create(String(r.title || 'AI 분석').slice(0, 100));
   const body = doc.getBody();
   String(r.text || '').split('\n').forEach(line => {
@@ -468,7 +522,7 @@ function saveDoc(r) {
     else body.appendParagraph(line.replace(/\*\*/g, ''));
   });
   doc.saveAndClose();
-  DriveApp.getFileById(doc.getId()).moveTo(folder);
+  DRX().getFileById(doc.getId()).moveTo(folder);
   return { url: doc.getUrl() };
 }
 
@@ -487,9 +541,9 @@ function hasBadWord_(text, extra) {
 
 function props_() { return PropertiesService.getScriptProperties(); }
 function isReady_() { return !!props_().getProperty('MASTER_ID'); }
-function master_() { return SpreadsheetApp.openById(props_().getProperty('MASTER_ID')); }
+function master_() { return SSX().openById(props_().getProperty('MASTER_ID')); }
 function sheet_(name) { return master_().getSheetByName(name); }
-function postSheet_(b) { return SpreadsheetApp.openById(b.sheetId).getSheetByName('posts'); }
+function postSheet_(b) { return SSX().openById(b.sheetId).getSheetByName('posts'); }
 
 function readTable_(sh, headers) {
   const n = sh.getLastRow();
@@ -509,7 +563,7 @@ function readTable_(sh, headers) {
 const NUMERIC_COLS = ['col', 'order', 'color'];
 
 // 수식처럼 보이는 글(=, +, -, @로 시작)은 글자로만 저장해서 시트에서 실행되지 않게 함
-const safe_ = v => (typeof v === 'string' && /^[=+\-@]/.test(v)) ? "'" + v : v;
+const safe_ = v => (!ADV_() && typeof v === 'string' && /^[=+\-@]/.test(v)) ? "'" + v : v;
 
 function appendRow_(sh, headers, obj) {
   sh.appendRow(headers.map(h => obj[h] === undefined ? '' : safe_(obj[h])));
@@ -606,9 +660,204 @@ const json_ = o => ContentService.createTextOutput(JSON.stringify(o)).setMimeTyp
 const EMOJIS = ['🐰','🦊','🐻','🐼','🐨','🐯','🦁','🐮','🐷','🐸','🐵','🐧','🐤','🦉','🐢','🐳','🐬','🦄','🐝','🦋'];
 function pickEmoji_(seed) { let h = 0; for (const ch of String(seed)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return EMOJIS[h % EMOJIS.length]; }
 
+function ensureSheet_(ss, name, headers) {
+  let sh = ss.getSheetByName(name);
+  if (!sh) sh = ss.insertSheet(name);
+  sh.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight('bold').setBackground('#EEF0FA');
+  sh.setFrozenRows(1);
+  return sh;
+}
+
 function deploymentId_() {
   const saved = props_().getProperty('DEPLOY_ID');
   const url = ScriptApp.getService().getUrl() || '';
   const m = url.match(/\/s\/([^/]+)\/(exec|dev)/);
   return (m && m[2] === 'exec') ? m[1] : (saved || (m ? m[1] : ''));
+}
+
+// ───────────────────────── 저장소 연결 ─────────────────────────
+/**
+ * 저장소 연결
+ *
+ * 자동 설치(웹에서 [구글로 설치])로 만든 스크립트는 "모담이 만든 파일만" 다루는 권한(drive.file)만 써요.
+ * 이때는 구글 시트·드라이브 고급 서비스(Sheets, Drive API)로 저장하고,
+ * 예전 방식(시트 사본 + 직접 배포)에서는 기본 서비스(SpreadsheetApp, DriveApp)를 그대로 써요.
+ * Code.gs는 SSX(), DRX()만 부르면 되고, 어느 쪽인지 신경 쓰지 않아요.
+ */
+
+function ADV_() { return typeof Sheets !== 'undefined' && typeof Drive !== 'undefined' && !!Sheets && !!Drive && !!Drive.Files; }
+function SSX() { return ADV_() ? AdvSS_ : SpreadsheetApp; }
+function DRX() { return ADV_() ? AdvDrive_ : DriveApp; }
+
+const FOLDER_MIME_ = 'application/vnd.google-apps.folder';
+const ADV_BOOKS_ = {};
+const ADV_SHEETS_ = {};
+
+const AdvSS_ = {
+  getActiveSpreadsheet: () => null,
+  create(name) {
+    const r = Sheets.Spreadsheets.create({ properties: { title: name } });
+    return advBook_(r.spreadsheetId, r);
+  },
+  openById(id) { return advBook_(id); }
+};
+
+function advBatch_(id, requests) { return Sheets.Spreadsheets.batchUpdate({ requests: requests }, id); }
+
+function advBook_(id, meta) {
+  if (ADV_BOOKS_[id]) return ADV_BOOKS_[id];
+  let info = meta && meta.sheets ? meta : null;
+  const load = () => info || (info = Sheets.Spreadsheets.get(id, { fields: 'spreadsheetId,sheets.properties' }));
+  const book = {
+    getId: () => id,
+    getUrl: () => 'https://docs.google.com/spreadsheets/d/' + id + '/edit',
+    rename(n) { advBatch_(id, [{ updateSpreadsheetProperties: { properties: { title: n }, fields: 'title' } }]); },
+    getSheets() { return (load().sheets || []).map(s => advSheet_(book, s.properties)); },
+    getSheetByName(n) {
+      const s = (load().sheets || []).find(x => x.properties.title === n);
+      return s ? advSheet_(book, s.properties) : null;
+    },
+    insertSheet(n) {
+      advBatch_(id, [{ addSheet: { properties: { title: n } } }]);
+      info = null;
+      return book.getSheetByName(n);
+    },
+    deleteSheet(sh) { advBatch_(id, [{ deleteSheet: { sheetId: sh._sid } }]); info = null; },
+    _reset() { info = null; }
+  };
+  ADV_BOOKS_[id] = book;
+  return book;
+}
+
+function advCol_(n) { let s = ''; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; }
+function advCell_(v) { return v instanceof Date ? v.toISOString() : (v === undefined || v === null ? '' : v); }
+
+function advSheet_(book, p) {
+  const id = book.getId(), key = id + ':' + p.sheetId;
+  if (ADV_SHEETS_[key]) { ADV_SHEETS_[key]._title = p.title; return ADV_SHEETS_[key]; }
+  let vals = null;
+  const sh = {
+    _sid: p.sheetId, _title: p.title,
+    _a1() { return "'" + sh._title.replace(/'/g, "''") + "'"; },
+    _vals() {
+      if (!vals) vals = Sheets.Spreadsheets.Values.get(id, sh._a1(), { valueRenderOption: 'UNFORMATTED_VALUE' }).values || [];
+      return vals;
+    },
+    _dirty() { vals = null; },
+    getName: () => sh._title,
+    setName(n) {
+      advBatch_(id, [{ updateSheetProperties: { properties: { sheetId: sh._sid, title: n }, fields: 'title' } }]);
+      sh._title = n; book._reset(); return sh;
+    },
+    getLastRow() {
+      const v = sh._vals();
+      let n = v.length;
+      while (n > 0 && (v[n - 1] || []).every(c => c === '' || c === null || c === undefined)) n--;
+      return n;
+    },
+    getRange(r, c, nr, nc) { return advRange_(sh, id, r, c, nr || 1, nc || 1); },
+    appendRow(row) {
+      Sheets.Spreadsheets.Values.append({ values: [row.map(advCell_)] }, id, sh._a1() + '!A1', { valueInputOption: 'RAW', insertDataOption: 'INSERT_ROWS' });
+      vals = null; return sh;
+    },
+    deleteRow(r) {
+      advBatch_(id, [{ deleteDimension: { range: { sheetId: sh._sid, dimension: 'ROWS', startIndex: r - 1, endIndex: r } } }]);
+      vals = null; return sh;
+    },
+    setFrozenRows(n) {
+      advBatch_(id, [{ updateSheetProperties: { properties: { sheetId: sh._sid, gridProperties: { frozenRowCount: n } }, fields: 'gridProperties.frozenRowCount' } }]);
+      return sh;
+    }
+  };
+  ADV_SHEETS_[key] = sh;
+  return sh;
+}
+
+function advRange_(sh, id, r, c, nr, nc) {
+  const a1 = sh._a1() + '!' + advCol_(c) + r + ':' + advCol_(c + nc - 1) + (r + nr - 1);
+  const rg = {
+    getValues() {
+      const v = sh._vals(), out = [];
+      for (let i = 0; i < nr; i++) {
+        const row = v[r - 1 + i] || [];
+        const o = [];
+        for (let j = 0; j < nc; j++) { const x = row[c - 1 + j]; o.push(x === undefined || x === null ? '' : x); }
+        out.push(o);
+      }
+      return out;
+    },
+    setValues(m) {
+      Sheets.Spreadsheets.Values.update({ values: m.map(row => row.map(advCell_)) }, id, a1, { valueInputOption: 'RAW' });
+      sh._dirty(); return rg;
+    },
+    setValue(v) { return rg.setValues([[v]]); },
+    setBackground(color) {
+      const h = String(color).replace('#', ''), n = x => parseInt(h.substr(x, 2), 16) / 255;
+      advBatch_(id, [{ repeatCell: {
+        range: { sheetId: sh._sid, startRowIndex: r - 1, endRowIndex: r - 1 + nr, startColumnIndex: c - 1, endColumnIndex: c - 1 + nc },
+        cell: { userEnteredFormat: { backgroundColor: { red: n(0), green: n(2), blue: n(4) } } }, fields: 'userEnteredFormat.backgroundColor' } }]);
+      return rg;
+    },
+    setFontWeight(w) {
+      advBatch_(id, [{ repeatCell: {
+        range: { sheetId: sh._sid, startRowIndex: r - 1, endRowIndex: r - 1 + nr, startColumnIndex: c - 1, endColumnIndex: c - 1 + nc },
+        cell: { userEnteredFormat: { textFormat: { bold: w === 'bold' } } }, fields: 'userEnteredFormat.textFormat.bold' } }]);
+      return rg;
+    }
+  };
+  return rg;
+}
+
+const AdvDrive_ = {
+  Access: { ANYONE_WITH_LINK: 'anyone' },
+  Permission: { VIEW: 'reader' },
+  createFolder(name) { return advFolder_(Drive.Files.create({ name: name, mimeType: FOLDER_MIME_ }).id); },
+  getFolderById(id) { return advFolder_(id); },
+  getFileById(id) { return advFile_(id); }
+};
+
+function advIter_(arr) { let i = 0; return { hasNext: () => i < arr.length, next: () => arr[i++] }; }
+
+function advFolder_(id) {
+  return {
+    getId: () => id,
+    getUrl: () => 'https://drive.google.com/drive/folders/' + id,
+    createFolder(n) { return advFolder_(Drive.Files.create({ name: n, mimeType: FOLDER_MIME_, parents: [id] }).id); },
+    createFile(blob) {
+      return advFile_(Drive.Files.create({ name: blob.getName(), mimeType: blob.getContentType(), parents: [id] }, blob).id);
+    },
+    getFoldersByName(n) {
+      const q = "'" + id + "' in parents and name = '" + String(n).replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "' and mimeType = '" + FOLDER_MIME_ + "' and trashed = false";
+      const r = Drive.Files.list({ q: q, fields: 'files(id)' });
+      return advIter_((r.files || []).map(f => advFolder_(f.id)));
+    }
+  };
+}
+
+function advFile_(id) {
+  const meta = f => Drive.Files.get(id, { fields: f });
+  return {
+    getId: () => id,
+    getUrl: () => 'https://drive.google.com/file/d/' + id + '/view',
+    moveTo(folder) {
+      const ps = meta('parents').parents || [];
+      Drive.Files.update({}, id, null, { addParents: folder.getId(), removeParents: ps.join(',') });
+    },
+    setSharing() { Drive.Permissions.create({ role: 'reader', type: 'anyone' }, id); },
+    getParents() { return advIter_((meta('parents').parents || []).map(advFolder_)); },
+    getSize() { return Number(meta('size').size || 0); },
+    getThumbnail() { return meta('thumbnailLink').thumbnailLink || ''; }
+  };
+}
+
+/** AI 분석 결과를 구글 문서로 저장 (자동 설치용: HTML을 문서로 바꿔 올려요) */
+function advDoc_(title, text, folder) {
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const html = '<html><body>' + String(text || '').split('\n').map(line => {
+    const m = line.match(/^(#{1,3})\s+(.*)$/);
+    return m ? '<h' + m[1].length + '>' + esc(m[2]) + '</h' + m[1].length + '>' : '<p>' + esc(line.replace(/\*\*/g, '')) + '</p>';
+  }).join('') + '</body></html>';
+  const f = Drive.Files.create({ name: title, mimeType: 'application/vnd.google-apps.document', parents: [folder.getId()] },
+    Utilities.newBlob(html, 'text/html', 'doc.html'));
+  return 'https://docs.google.com/document/d/' + f.id + '/edit';
 }
