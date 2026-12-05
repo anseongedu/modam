@@ -591,3 +591,12 @@ body.gs-pip { background: var(--bg, #F2F4FA); padding: 14px; margin: 0; }
 .gs-ucard .gm-body { min-height: 0; padding: 10px; }
 @media (max-width: 640px) { .gs-ucard { grid-template-columns: 1fr; } }
 .gm-ed .gm-main:first-child { padding-left: 14px; }
+
+.gm-ro { font-size: 10.5px; color: #5F6368; background: #F1F3F4; border-radius: 4px; padding: 1px 6px; }
+.gm-icobtn { position: relative; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; color: #3C4043; background: #F1F3F4; }
+.gm-tip { position: absolute; top: 34px; left: 50%; transform: translateX(-50%); white-space: nowrap; font-style: normal; font-size: 10.5px; color: #fff; background: #3C4043; border-radius: 4px; padding: 3px 7px; z-index: 1; }
+.gm-pair { display: grid; grid-template-columns: 1fr 1.25fr; gap: 10px; align-items: start; }
+.gm-pair .gm-dlg { margin: 0; max-width: none; }
+.gm-pair .gm-dlg b { font-size: 12px; line-height: 1.4; }
+.gm-wait20 { font-size: 12px; font-weight: 700; color: #B06000; background: #FEF7E0; border-radius: 6px; padding: 5px 8px; justify-self: start; }
+@media (max-width: 560px) { .gm-pair { grid-template-columns: 1fr; } }

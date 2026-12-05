@@ -2,9 +2,10 @@
 //   👋 모담 설치, 거의 다 됐어요! 아래 순서대로 눌러 주세요.
 //
 //   1. ↗ 오른쪽 위 파란 [배포] → [새 배포]
-//   2. ⚙ [유형 선택] 옆 톱니바퀴 → [웹 앱] → 아래 [배포]
-//   3. ✅ [액세스 승인] → 내 계정 → [허용]
-//   4. 🔗 마지막 창의 "웹 앱" 주소(…/exec)를 누르면 끝!
+//   2. 📦 새 배포 창 아래 파란 [배포] (웹 앱·모든 사용자는 이미 맞춰져 있어요)
+//   3. ✅ [액세스 승인] → 내 계정 → [Continue(계속)]
+//   4. 🔗 "웹 앱" 주소(…/exec)를 누르고 20초쯤 기다리면
+//      [여기를 누르면 모담으로 이동합니다] → 끝!
 //
 //   이 아래 코드는 고치지 않아도 돼요.
 //   모담은 선생님 드라이브에서 "모담이 만든 파일"만 다뤄요.
@@ -18,7 +19,7 @@
  * 화면(프런트엔드)은 GitHub Pages에 있고, 이 스크립트와 주고받기만 합니다.
  */
 
-const APP_VERSION = '1.6.0';
+const APP_VERSION = '1.6.1';
 const APP_NAME = '모담';
 
 // ▼ 배포하는 개발자가 한 번만 바꾸는 값 (선생님은 건드리지 않아요)
@@ -60,6 +61,7 @@ function doGet(e) {
     });
     if (welcome) {
       try { writeAddressDoc_(); } catch (err) { /* 주소 문서는 없어도 괜찮아요 */ }
+      try { if (!boards_().length) createSampleBoard_(); } catch (err) { /* 샘플 보드는 없어도 괜찮아요 */ }
       try { if (typeof writeStartSheet_ === 'function') writeStartSheet_(); } catch (err) { /* 예전 방식 시작하기 시트 */ }
     }
   }
@@ -68,8 +70,11 @@ function doGet(e) {
   if (p.b) url += '&b=' + encodeURIComponent(p.b);
   if (welcome) url += '#k=' + encodeURIComponent(welcome) + '&new=1';
   const html = '<meta name="viewport" content="width=device-width,initial-scale=1">'
-    + '<div style="font-family:sans-serif;padding:40px;text-align:center">'
-    + '<p>' + APP_NAME + '(으)로 이동하고 있어요…</p><p><a target="_top" href="' + url + '">이동하지 않으면 여기를 누르세요</a></p></div>'
+    + '<div style="font-family:sans-serif;padding:48px 20px;text-align:center;color:#1E2350">'
+    + '<p style="font-size:44px;margin:0">' + (welcome ? '🎉' : '👋') + '</p>'
+    + '<h2 style="margin:12px 0 8px">' + (welcome ? '준비가 끝났어요!' : APP_NAME) + '</h2>'
+    + '<p style="color:#5B6190;margin:0 0 22px">' + (welcome ? '드라이브에 "' + APP_NAME + '" 폴더와 샘플 보드를 만들었어요.' : '') + '</p>'
+    + '<a target="_top" href="' + url + '" style="display:inline-block;background:#3A47B8;color:#fff;text-decoration:none;font-weight:700;font-size:18px;padding:16px 28px;border-radius:14px">여기를 누르면 ' + APP_NAME + '으로 이동합니다</a></div>'
     + '<script>window.top.location.href=' + JSON.stringify(url) + ';</script>';
   return HtmlService.createHtmlOutput(html).setTitle(APP_NAME)
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
@@ -337,7 +342,10 @@ function getFile(r) {
 
 function createBoard(r) {
   needTeacher_(r);
-  const d = r.board || {};
+  return makeBoard_(r.board || {});
+}
+
+function makeBoard_(d) {
   const title = String(d.title || '').trim().slice(0, 60);
   if (!title) throw new Error('보드 제목을 적어 주세요.');
   const root = DRX().getFolderById(props_().getProperty('ROOT_ID'));
@@ -357,6 +365,25 @@ function createBoard(r) {
   board.columns = JSON.stringify(board.columns);
   withLock_(() => appendRow_(sheet_('boards'), H.boards, board));
   return publicBoard_(board_(board.id));
+}
+
+/** 처음 설치하면 둘러보기용 "샘플 보드"를 하나 만들어 둬요 */
+function createSampleBoard_() {
+  const b = makeBoard_({ title: '샘플 보드', desc: APP_NAME + '을 둘러보는 연습용 보드예요. 마음껏 써 보고, 필요 없으면 보관하기로 내려도 돼요.',
+    layout: 'columns', columns: ['써 보기', '이렇게 써요', '궁금한 점'], theme: 'spring', entry: 'free', allowAnon: true, filterOn: true });
+  const sheet = postSheet_(board_(b.id));
+  const t0 = Date.now();
+  [[0, '오른쪽 아래 [글 쓰기]를 눌러 첫 글을 남겨 보세요. 사진·파일도 붙일 수 있어요.', 1],
+   [0, '글에 하트를 눌러 보세요. 마음에 드는 생각을 고를 때 좋아요.', 3],
+   [1, '위쪽 [QR 띄우기]를 누르면 학생들이 휴대폰으로 바로 들어와요. 학생은 구글 계정이 없어도 돼요.', 2],
+   [1, '톱니바퀴(보드 설정)에서 답 가리기·이름 숨기기·욕설 거르기를 켜고 끌 수 있어요.', 4],
+   [1, '글과 사진은 모두 선생님 드라이브 "' + APP_NAME + '" 폴더에 저장돼요.', 0],
+   [2, '[AI로 분석]을 누르면 보드 전체 의견을 한눈에 정리해 줘요. 내 AI 키를 연결하거나 프롬프트를 복사해 쓸 수 있어요.', 2]
+  ].forEach((x, i) => appendRow_(sheet, H.posts, {
+    id: uid_(), col: x[0], authorId: 'helper', authorName: APP_NAME + ' 도우미', authorEmoji: '🤖', anon: false,
+    text: x[1], attachments: '[]', color: x[2], status: 'visible', createdAt: new Date(t0 + i * 1000).toISOString(), hearts: '[]'
+  }));
+  return b;
 }
 
 function updateBoard(r) {

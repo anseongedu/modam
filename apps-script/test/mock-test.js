@@ -220,6 +220,9 @@ if (ADV) {
   assert(files[store.MASTER_ID].parents[0] === store.ROOT_ID && folders[store.ROOT_ID].name === '모담', '"모담" 폴더 안으로 옮겨짐');
   assert(first.indexOf('#k=' + store.TEACHER_KEY + '&new=1') >= 0 && store.DEPLOY_ID === 'AUTODEP', '선생님 화면으로 열쇠와 함께 이동');
   const K = ok('teacherLogin', { key: store.TEACHER_KEY }).token;
+  const sb = ok('listBoards', { token: K });
+  assert(sb.length === 1 && sb[0].title === '샘플 보드' && ok('listPosts', { token: K, boardId: sb[0].id }).posts.length === 6, '처음 설치하면 "샘플 보드"가 글 6개와 함께 생김');
+  assert(first.indexOf('여기를 누르면 모담으로 이동합니다') > 0, '이동 버튼 문구');
   const nb = ok('createBoard', { token: K, board: { title: '첫 보드', layout: 'wall', entry: 'free' } });
   const pg = ok('ping', {});
   assert(nb.id && pg.mode === 'file' && pg.scriptId === 'SCRIPT1', '보드 만들기 + 업데이트 도우미용 정보');

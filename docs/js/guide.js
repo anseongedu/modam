@@ -18,21 +18,22 @@
   const ring = '<i class="gm-ring" aria-hidden="true"></i><i class="gm-hand" aria-hidden="true">👆</i>';
   const win = (title, body) => '<div class="gm"><div class="gm-top"><i></i><i></i><i></i><span>' + title + '</span></div><div class="gm-body">' + body + '</div></div>';
   const MOCK = {
-    copyScript: () => win('script.google.com', '<div class="gm-ed"><div class="gm-rail"><span class="gm-ico tg">ⓘ' + ring + '</span><span class="gm-ico">‹›</span><span class="gm-ico">⏱</span></div>'
-      + '<div class="gm-main"><div class="gm-bar"><b>' + BN + ' 프로그램</b><span class="gm-sp"></span><span class="gm-copy tg2">⧉ 사본 만들기' + ring.replace('gm-ring', 'gm-ring d2').replace('gm-hand', 'gm-hand d2') + '</span></div>'
+    copyScript: () => win('script.google.com', '<div class="gm-ed"><div class="gm-rail"><span class="gm-ico">ⓘ</span><span class="gm-ico">‹›</span><span class="gm-ico">⏱</span></div>'
+      + '<div class="gm-main"><div class="gm-bar"><b>' + BN + ' 프로그램</b><span class="gm-ro">보기 전용</span><span class="gm-sp"></span><span class="gm-icobtn tg"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h2"/></svg>' + ring + '<em class="gm-tip">사본 만들기</em></span><span class="gm-ico">☆</span></div>'
       + '<div class="gm-code"><i></i><i style="width:70%"></i><i style="width:85%"></i><i style="width:50%"></i></div></div></div>'),
     copySheet: () => win('docs.google.com', '<div class="gm-dlg"><b>문서를 복사하시겠어요?</b><p>' + BN + ' 시작하기 사본</p><span class="gm-btn tg">사본 만들기' + ring + '</span></div>'),
     openScript: () => win('docs.google.com', '<div class="gm-menu"><span>파일</span><span>수정</span><span>보기</span><span class="tg">확장 프로그램' + ring + '</span></div><div class="gm-drop"><span>부가기능</span><span>매크로</span><span class="tg2"><b>Apps Script</b>' + ring.replace('gm-ring', 'gm-ring d2').replace('gm-hand', 'gm-hand d2') + '</span></div>'),
     deploy: () => win('script.google.com', '<div class="gm-bar"><b>' + BN + ' 프로그램 사본</b><span class="gm-sp"></span><span class="gm-run">▷ 실행</span><span class="gm-blue tg">배포 ▾' + ring + '</span></div>'
       + '<div class="gm-drop right"><span class="tg2"><b>새 배포</b>' + ring.replace('gm-ring', 'gm-ring d2').replace('gm-hand', 'gm-hand d2') + '</span><span>배포 관리</span><span>배포 테스트</span></div>'),
-    webapp: () => win('script.google.com', '<div class="gm-dlg left"><b>새 배포</b><div class="gm-row"><span>유형 선택</span><span class="gm-gear tg">⚙' + ring + '</span></div>'
-      + '<div class="gm-list"><span class="tg2">웹 앱' + ring.replace('gm-ring', 'gm-ring d2').replace('gm-hand', 'gm-hand d2') + '</span><span>API 실행 파일</span><span>부가기능</span></div>'
+    webapp: () => win('script.google.com', '<div class="gm-dlg left"><b>새 배포</b><div class="gm-row"><span>유형 선택</span><b>웹 앱 ✓</b></div>'
       + '<div class="gm-row sm"><span>다음 사용자 인증 정보로 실행</span><b>나</b></div><div class="gm-row sm"><span>액세스 권한이 있는 사용자</span><b>모든 사용자</b></div>'
-      + '<span class="gm-btn tg3">배포' + ring.replace('gm-ring', 'gm-ring d3').replace('gm-hand', 'gm-hand d3') + '</span></div>'),
-    auth: () => win('accounts.google.com', '<div class="gm-dlg"><b>' + BN + ' 프로그램 사본에서 다음 권한을 요청합니다</b><p>이 앱에서 사용하는 Google Drive 파일만 보기, 수정, 생성</p>'
-      + '<div class="gm-two"><span class="gm-btn ghost">취소</span><span class="gm-btn tg">허용' + ring + '</span></div></div>'),
-    url: () => win('script.google.com', '<div class="gm-dlg left"><b>배포를 업데이트했습니다.</b><div class="gm-row sm"><span>배포 ID</span><b>AKfy…</b></div>'
-      + '<div class="gm-row sm col"><span>웹 앱</span><a class="gm-link tg">https://script.google.com/macros/s/…/exec' + ring + '</a></div><span class="gm-btn ghost">완료</span></div>'),
+      + '<div class="gm-two"><span class="gm-btn ghost">취소</span><span class="gm-btn tg">배포' + ring + '</span></div></div>'),
+    auth: () => win('accounts.google.com', '<div class="gm-pair"><div class="gm-dlg left"><b>새 배포</b><p>웹 앱에서 내 데이터에 대한 액세스 권한 부여를 나에게 요청합니다.</p><span class="gm-btn tg">액세스 승인' + ring + '</span></div>'
+      + '<div class="gm-dlg left"><b>When you allow this access, Copy of ' + BN + ' 프로그램 will be able to</b><p>See, edit, create, and delete only the specific Google Drive files you use with this app.</p>'
+      + '<div class="gm-two"><span class="gm-btn ghost">Cancel</span><span class="gm-btn tg2">Continue' + ring.replace('gm-ring', 'gm-ring d2').replace('gm-hand', 'gm-hand d2') + '</span></div></div></div>'),
+    url: () => win('script.google.com', '<div class="gm-dlg left"><b>새 배포</b><div class="gm-row sm"><span>배포 ID</span><b>AKfy…</b></div>'
+      + '<div class="gm-row sm col"><span>웹 앱</span><a class="gm-link tg">https://script.google.com/macros/s/…/exec' + ring + '</a></div><span class="gm-wait20">⏳ 누르고 20초쯤 기다리기</span>'
+      + '<span class="gm-btn tg2">여기를 누르면 ' + BN + '으로 이동합니다' + ring.replace('gm-ring', 'gm-ring d2').replace('gm-hand', 'gm-hand d2') + '</span></div>'),
     paste: () => win('script.google.com', '<div class="gm-ed"><div class="gm-main"><div class="gm-bar"><b>Code.gs</b><span class="gm-sp"></span><span class="gm-key tg">Ctrl + A → Ctrl + V → Ctrl + S' + ring + '</span></div><div class="gm-code"><i></i><i style="width:70%"></i><i style="width:85%"></i><i style="width:50%"></i></div></div></div>'),
     manage: () => win('script.google.com', '<div class="gm-bar"><span class="gm-sp"></span><span class="gm-blue tg">배포 ▾' + ring + '</span></div><div class="gm-drop right"><span>새 배포</span><span class="tg2"><b>배포 관리</b>' + ring.replace('gm-ring', 'gm-ring d2').replace('gm-hand', 'gm-hand d2') + '</span></div>'),
     version: () => win('script.google.com', '<div class="gm-dlg left"><b>배포 관리</b><div class="gm-row"><span>웹 앱</span><span class="gm-gear tg">✏️' + ring + '</span></div><div class="gm-row"><span>버전</span><b class="tg2">새 버전 ▾' + ring.replace('gm-ring', 'gm-ring d2').replace('gm-hand', 'gm-hand d2') + '</b></div><span class="gm-btn tg3">배포' + ring.replace('gm-ring', 'gm-ring d3').replace('gm-hand', 'gm-hand d3') + '</span></div>')
@@ -42,7 +43,7 @@
     const url = copyUrl();
     const open = url ? '<a class="btn primary big gs-go" href="' + esc(url) + '" target="_blank" rel="noopener">구글에서 사본 만들기 열기 ↗</a>' : '<div class="banner warn">배포자가 config.js에 copyUrl(사본 주소)을 적으면 이 버튼이 열려요.</div>';
     const list = kind() === 'script' ? [
-      { m: 'copyScript', t: '사본 만들기', d: '아래 버튼으로 구글 화면을 열고, 왼쪽 <b>ⓘ(개요)</b> → 오른쪽 위 <b>[⧉ 사본 만들기]</b>를 눌러요. 내 계정에 ' + esc(BN) + ' 프로그램이 생기고 편집기가 열려요.', act: open },
+      { m: 'copyScript', t: '사본 만들기', d: '아래 버튼으로 구글 화면을 열고, 오른쪽 위 <b>겹친 종이 모양 아이콘</b>(마우스를 올리면 "사본 만들기")을 눌러요. 내 계정에 ' + esc(BN) + ' 프로그램이 생기고 편집기가 열려요.', act: open },
       { m: 'deploy', t: '[배포] → [새 배포]', d: '편집기 오른쪽 위 파란 <b>[배포]</b>를 누르고 <b>[새 배포]</b>를 골라요. 편집기 첫 화면에도 같은 안내가 적혀 있어요.' }
     ] : [
       { m: 'copySheet', t: '사본 만들기', d: '아래 버튼으로 구글 화면을 열고 파란 <b>[사본 만들기]</b>를 눌러요.', act: open },
@@ -50,9 +51,9 @@
       { m: 'deploy', t: '[배포] → [새 배포]', d: '편집기 오른쪽 위 파란 <b>[배포]</b>를 누르고 <b>[새 배포]</b>를 골라요.' }
     ];
     return list.concat([
-      { m: 'webapp', t: '[웹 앱] 고르고 [배포]', d: '<b>[유형 선택]</b> 옆 톱니바퀴 → <b>[웹 앱]</b>. 실행은 <b>나</b>, 액세스는 <b>모든 사용자</b>인지 보고 아래 <b>[배포]</b>를 눌러요.' },
-      { m: 'auth', t: '[액세스 승인] → [허용]', d: '<b>[액세스 승인]</b> → 내 계정 → <b>[허용]</b>. ' + esc(BN) + '은 "이 앱이 만든 드라이브 파일"만 다뤄요. 다른 파일은 볼 수 없어요.' },
-      { m: 'url', t: '웹 앱 주소 누르기', d: '마지막 창의 <b>웹 앱</b> 주소(…/exec)를 누르면 끝! 드라이브에 "' + esc(BN) + '" 폴더가 생기고 선생님 화면이 바로 열려요.' }
+      { m: 'webapp', t: '[배포] 누르기', d: '웹 앱과 "모든 사용자"는 이미 맞춰져 있어요. 아래 파란 <b>[배포]</b>만 누르면 돼요.' },
+      { m: 'auth', t: '[액세스 승인] → [Continue]', d: '<b>[액세스 승인]</b> → 내 계정 고르기 → <b>[Continue(계속)]</b>. 영어 화면이 나와도 괜찮아요. "이 앱에서 쓰는 드라이브 파일만" 다룬다는 뜻이에요.' },
+      { m: 'url', t: '웹 앱 주소 누르고 기다리기', d: '마지막 창의 <b>웹 앱</b> 주소(…/exec)를 눌러요. 처음 한 번은 폴더와 샘플 보드를 만드느라 <b>20초쯤</b> 걸려요. 그다음 <b>[여기를 누르면 ' + esc(BN) + '으로 이동합니다]</b>를 누르면 끝!' }
     ]);
   }
   const UPD = [
@@ -72,7 +73,7 @@
   }
   function doneView(compact) {
     return '<div class="gs-cur done' + (compact ? ' compact' : '') + '"><div class="gs-party" aria-hidden="true">🎉</div><h3>설치가 끝났어요!</h3>'
-      + '<p class="gs-d">새로 열린 ' + esc(BN) + ' 화면을 <b>즐겨찾기</b> 해 두세요. 주소를 잃어버려도 드라이브 <b>"' + esc(BN) + '" 폴더 → "내 ' + esc(BN) + ' 주소" 문서</b>에 적혀 있어요.</p></div>';
+      + '<p class="gs-d">새로 열린 ' + esc(BN) + ' 화면을 <b>즐겨찾기</b> 해 두세요. "샘플 보드"에서 먼저 둘러볼 수 있어요. 주소를 잃어버려도 드라이브 <b>"' + esc(BN) + '" 폴더 → "내 ' + esc(BN) + ' 주소" 문서</b>에 적혀 있어요.</p></div>';
   }
 
   // ── 떠 있는 안내창 (Document Picture-in-Picture: 크롬·엣지)
@@ -104,8 +105,8 @@
     const list = steps(); let i = 0;
     const startedAt = Date.now();
     app.innerHTML = '<div class="gs-page"><header class="gs-head">' + logo + '<a class="btn ghost" href="./">처음으로</a></header>'
-      + '<div class="gs-hero"><h1>1분이면 내 ' + esc(BN) + '이 생겨요</h1><p>구글 화면에서 <b>' + list.length + '번</b>만 따라 누르면 돼요. 프로그램 설치도, 비밀번호도 필요 없어요.</p>'
-      + (canPip() ? '<button class="btn dark" data-g="pip">🪟 안내창을 구글 화면 위에 띄우기</button><small>작은 안내창이 항상 위에 떠 있어서, 구글 화면을 보면서 따라 할 수 있어요.</small>'
+      + '<div class="gs-hero"><h1>1분이면 내 ' + esc(BN) + '이 생겨요</h1><p>구글 화면에서 <b>' + list.length + '번</b>만 따라 누르면 돼요. 프로그램을 깔 필요가 없어요.</p>'
+      + (canPip() ? '<small>🪟 [구글에서 사본 만들기 열기]를 누르면 이 안내가 작은 창으로 구글 화면 위에 함께 떠요. 보면서 따라 하세요.</small>'
         : '<small>💡 화면 나누기: <b>윈도우 키 + ←</b>로 이 창을 왼쪽에, 구글 창은 <b>윈도우 키 + →</b>로 오른쪽에 두면 보면서 따라 하기 편해요.</small>')
       + '</div><div class="gs-grid"><ol class="gs-list" id="gsList"></ol><div id="gsCur"></div></div>'
       + '<p class="gs-foot">⚠ 휴대폰에서는 설치할 수 없어요. PC(크롬·엣지·웨일)에서 열어 주세요. 설치가 끝나면 휴대폰·태블릿 어디서든 쓸 수 있어요.</p></div>';
@@ -121,11 +122,10 @@
       const g = e.target.closest('[data-g]'), go = e.target.closest('[data-go]');
       if (go) return setI(Number(go.dataset.go));
       if (!g) return;
-      if (g.dataset.g === 'pip') { try { await openPip(list, () => i, setI); } catch (err) { /* 안 되면 페이지로 안내 */ } return; }
       setI(i + (g.dataset.g === 'next' ? 1 : -1));
     });
-    // 사본 만들기 버튼을 누르면 다음 단계로 넘겨 줘요
-    app.addEventListener('click', e => { if (e.target.closest('.gs-go')) setTimeout(() => setI(1), 600); }, true);
+    // 사본 만들기 버튼을 누르는 순간, 안내창을 구글 화면 위에 띄워요 (크롬·엣지). 단계는 선생님이 [다음]으로 넘겨요.
+    app.addEventListener('click', e => { if (e.target.closest('.gs-go') && canPip() && !pip) openPip(list, () => i, setI).catch(() => { /* 안 되면 이 페이지로 안내 */ }); }, true);
     window.addEventListener('storage', e => {
       if (e.key === DONE_KEY && Number(e.newValue) > startedAt) {
         try { localStorage.setItem(DONE_KEY + ':now', '1'); } catch (err) { /* 무시 */ }
