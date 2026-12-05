@@ -19,7 +19,7 @@
  * 화면(프런트엔드)은 GitHub Pages에 있고, 이 스크립트와 주고받기만 합니다.
  */
 
-const APP_VERSION = '1.6.1';
+const APP_VERSION = '1.6.3';
 const APP_NAME = '모담';
 
 // ▼ 배포하는 개발자가 한 번만 바꾸는 값 (선생님은 건드리지 않아요)
@@ -160,17 +160,20 @@ function guardCopy_() {
 
 function autoSetup_() {
   const pr = props_();
+  // 모든 파일은 드라이브 "모담" 폴더 안에만 만들어요 (내 드라이브 첫 화면을 어지럽히지 않게)
+  let root = null;
+  try { root = pr.getProperty('ROOT_ID') ? DRX().getFolderById(pr.getProperty('ROOT_ID')) : null; } catch (e) { root = null; }
+  if (!root) root = DRX().createFolder(APP_NAME);
   let ss = null;
   try { ss = SSX().getActiveSpreadsheet(); } catch (e) { ss = null; }
-  if (!ss) ss = SSX().create(APP_NAME + ' 데이터 (지우지 마세요)');
+  if (!ss) ss = SSX().create(APP_NAME + ' 데이터 (지우지 마세요)', root);
   ensureSheet_(ss, 'boards', H.boards);
   ensureSheet_(ss, 'rosters', H.rosters);
   ensureSheet_(ss, 'members', H.members);
   ['시트1', 'Sheet1'].forEach(n => { const s = ss.getSheetByName(n); if (s && s.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(s); });
-  let root = null;
-  try { root = pr.getProperty('ROOT_ID') ? DRX().getFolderById(pr.getProperty('ROOT_ID')) : null; } catch (e) { root = null; }
-  if (!root) root = DRX().createFolder(APP_NAME);
   DRX().getFileById(ss.getId()).moveTo(root);
+  // 설치한 프로그램 파일도 "모담" 폴더로 옮겨 봐요 (구글이 허락하지 않으면 그대로 둬요)
+  if (ADV_()) { try { const sid = ScriptApp.getScriptId(); const ps = (Drive.Files.get(sid, { fields: 'parents' }).parents || []).join(','); Drive.Files.update({}, sid, null, { addParents: root.getId(), removeParents: ps }); } catch (e) { /* 권한 밖이면 괜찮아요 */ } }
   ss.rename(APP_NAME + ' 데이터 (지우지 마세요)');
   pr.setProperties({ MASTER_ID: ss.getId(), ROOT_ID: root.getId(), SCRIPT_ID: ScriptApp.getScriptId() });
   if (!pr.getProperty('TEACHER_KEY')) newTeacherKey_();
@@ -352,7 +355,7 @@ function makeBoard_(d) {
   const stamp = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd');
   const folder = root.createFolder('보드 - ' + title + ' (' + stamp + ')');
   const files = folder.createFolder('첨부파일');
-  const ss = SSX().create(title + ' 게시물');
+  const ss = SSX().create(title + ' 게시물', folder);
   DRX().getFileById(ss.getId()).moveTo(folder);
   const sh = ss.getSheets()[0];
   sh.setName('posts');
@@ -760,9 +763,10 @@ const ADV_SHEETS_ = {};
 
 const AdvSS_ = {
   getActiveSpreadsheet: () => null,
-  create(name) {
-    const r = Sheets.Spreadsheets.create({ properties: { title: name } });
-    return advBook_(r.spreadsheetId, r);
+  create(name, folder) {
+    // 처음부터 폴더 안에 만들어요 (드라이브 첫 화면에 생기지 않게)
+    const f = Drive.Files.create({ name: name, mimeType: 'application/vnd.google-apps.spreadsheet', parents: folder ? [folder.getId()] : [] });
+    return advBook_(f.id);
   },
   openById(id) { return advBook_(id); }
 };
@@ -906,6 +910,7 @@ function advFile_(id) {
     getUrl: () => 'https://drive.google.com/file/d/' + id + '/view',
     moveTo(folder) {
       const ps = meta('parents').parents || [];
+      if (ps.indexOf(folder.getId()) >= 0) return;
       Drive.Files.update({}, id, null, { addParents: folder.getId(), removeParents: ps.join(',') });
     },
     setSharing() { Drive.Permissions.create({ role: 'reader', type: 'anyone' }, id); },

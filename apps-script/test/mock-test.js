@@ -98,10 +98,11 @@ if (ADV) {
     Files: {
       create: (res, blob) => {
         if (res.mimeType === 'application/vnd.google-apps.folder') { const f = new Folder(res.name); f.parent = (res.parents || [])[0]; return { id: f.id }; }
+        if (res.mimeType === 'application/vnd.google-apps.spreadsheet') { const ss = new SS(res.name); files[ss.id].parents = (res.parents || []).slice(); files[ss.id].moves = 0; return { id: ss.id }; }
         const f = new File(nid('fi'), res.name, blob ? blob.bytes.length : 0, blob); f.parents = res.parents || []; f.mime = res.mimeType; files[f.id] = f; return { id: f.id };
       },
       get: (id, o) => { const f = files[id] || folders[id]; return { parents: f.parents || (f.parent ? [f.parent] : []), size: String(f.size || 0), thumbnailLink: 'https://lh3.googleusercontent.com/' + id + '=s220' }; },
-      update: (res, id, media, o) => { if (o && o.addParents) files[id].parents = [o.addParents]; return {}; },
+      update: (res, id, media, o) => { if (!files[id]) throw new Error('권한 없음'); if (o && o.addParents) { files[id].parents = [o.addParents]; files[id].moves = (files[id].moves || 0) + 1; } return {}; },
       list: o => { const m = o.q.match(/^'([^']+)' in parents and name = '((?:[^'\\]|\\.)*)'/); const n = m[2].replace(/\\(.)/g, '$1'); return { files: Object.values(folders).filter(f => f.parent === m[1] && f.name === n).map(f => ({ id: f.id })) }; }
     },
     Permissions: { create: () => ({}) }
@@ -213,17 +214,22 @@ assert(ok('listBoards', { token: T }).length === 1, '보드 보관');
 if (ADV) {
   console.log('11. 사본 설치(drive.file): 주소를 처음 열면 드라이브에 폴더·시트가 생김');
   Object.keys(store).forEach(k => delete store[k]);
+  const before = new Set(Object.keys(files));
   LIVE_URL = 'https://script.google.com/macros/s/AUTODEP/exec';
   const first = api.doGet({ parameter: {} }).s;
   const m = sheetsById[store.MASTER_ID];
   assert(m && m.name.indexOf('모담 데이터') === 0 && m.getSheetByName('boards') && !m.getSheetByName('Sheet1'), '데이터 시트가 새로 만들어짐');
-  assert(files[store.MASTER_ID].parents[0] === store.ROOT_ID && folders[store.ROOT_ID].name === '모담', '"모담" 폴더 안으로 옮겨짐');
+  assert(files[store.MASTER_ID].parents[0] === store.ROOT_ID && folders[store.ROOT_ID].name === '모담' && !files[store.MASTER_ID].moves, '데이터 시트가 처음부터 "모담" 폴더 안에 생김');
+  const inRoot = Object.values(files).filter(f => !before.has(f.id) && !f.parents.length);
+  assert(inRoot.length === 0, '내 드라이브 첫 화면에 생기는 파일이 없음');
   assert(first.indexOf('#k=' + store.TEACHER_KEY + '&new=1') >= 0 && store.DEPLOY_ID === 'AUTODEP', '선생님 화면으로 열쇠와 함께 이동');
   const K = ok('teacherLogin', { key: store.TEACHER_KEY }).token;
   const sb = ok('listBoards', { token: K });
   assert(sb.length === 1 && sb[0].title === '샘플 보드' && ok('listPosts', { token: K, boardId: sb[0].id }).posts.length === 6, '처음 설치하면 "샘플 보드"가 글 6개와 함께 생김');
   assert(first.indexOf('여기를 누르면 모담으로 이동합니다') > 0, '이동 버튼 문구');
   const nb = ok('createBoard', { token: K, board: { title: '첫 보드', layout: 'wall', entry: 'free' } });
+  const nbRow = sheetsById[Object.keys(sheetsById).find(k => sheetsById[k].name === '첫 보드 게시물')];
+  assert(folders[files[nbRow.id].parents[0]].name.indexOf('보드 - 첫 보드') === 0 && !files[nbRow.id].moves, '보드 시트도 처음부터 보드 폴더 안에 생김');
   const pg = ok('ping', {});
   assert(nb.id && pg.mode === 'file' && pg.scriptId === 'SCRIPT1', '보드 만들기 + 업데이트 도우미용 정보');
   const addr = files[store.ADDR_DOC_ID];

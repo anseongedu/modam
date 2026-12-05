@@ -600,3 +600,4 @@ body.gs-pip { background: var(--bg, #F2F4FA); padding: 14px; margin: 0; }
 .gm-pair .gm-dlg b { font-size: 12px; line-height: 1.4; }
 .gm-wait20 { font-size: 12px; font-weight: 700; color: #B06000; background: #FEF7E0; border-radius: 6px; padding: 5px 8px; justify-self: start; }
 @media (max-width: 560px) { .gm-pair { grid-template-columns: 1fr; } }
+

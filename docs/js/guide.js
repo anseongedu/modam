@@ -18,8 +18,8 @@
   const ring = '<i class="gm-ring" aria-hidden="true"></i><i class="gm-hand" aria-hidden="true">👆</i>';
   const win = (title, body) => '<div class="gm"><div class="gm-top"><i></i><i></i><i></i><span>' + title + '</span></div><div class="gm-body">' + body + '</div></div>';
   const MOCK = {
-    copyScript: () => win('script.google.com', '<div class="gm-ed"><div class="gm-rail"><span class="gm-ico">ⓘ</span><span class="gm-ico">‹›</span><span class="gm-ico">⏱</span></div>'
-      + '<div class="gm-main"><div class="gm-bar"><b>' + BN + ' 프로그램</b><span class="gm-ro">보기 전용</span><span class="gm-sp"></span><span class="gm-icobtn tg"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h2"/></svg>' + ring + '<em class="gm-tip">사본 만들기</em></span><span class="gm-ico">☆</span></div>'
+    copyScript: () => win('script.google.com', '<div class="gm-ed"><div class="gm-rail"><span class="gm-ico tg">ⓘ' + ring + '</span><span class="gm-ico">‹›</span><span class="gm-ico">⏱</span></div>'
+      + '<div class="gm-main"><div class="gm-bar"><b>' + BN + ' 프로그램</b><span class="gm-ro">보기 전용</span><span class="gm-sp"></span><span class="gm-icobtn tg2"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h2"/></svg>' + ring.replace('gm-ring', 'gm-ring d2').replace('gm-hand', 'gm-hand d2') + '<em class="gm-tip">사본 만들기</em></span><span class="gm-ico">☆</span></div>'
       + '<div class="gm-code"><i></i><i style="width:70%"></i><i style="width:85%"></i><i style="width:50%"></i></div></div></div>'),
     copySheet: () => win('docs.google.com', '<div class="gm-dlg"><b>문서를 복사하시겠어요?</b><p>' + BN + ' 시작하기 사본</p><span class="gm-btn tg">사본 만들기' + ring + '</span></div>'),
     openScript: () => win('docs.google.com', '<div class="gm-menu"><span>파일</span><span>수정</span><span>보기</span><span class="tg">확장 프로그램' + ring + '</span></div><div class="gm-drop"><span>부가기능</span><span>매크로</span><span class="tg2"><b>Apps Script</b>' + ring.replace('gm-ring', 'gm-ring d2').replace('gm-hand', 'gm-hand d2') + '</span></div>'),
@@ -43,7 +43,7 @@
     const url = copyUrl();
     const open = url ? '<a class="btn primary big gs-go" href="' + esc(url) + '" target="_blank" rel="noopener">구글에서 사본 만들기 열기 ↗</a>' : '<div class="banner warn">배포자가 config.js에 copyUrl(사본 주소)을 적으면 이 버튼이 열려요.</div>';
     const list = kind() === 'script' ? [
-      { m: 'copyScript', t: '사본 만들기', d: '아래 버튼으로 구글 화면을 열고, 오른쪽 위 <b>겹친 종이 모양 아이콘</b>(마우스를 올리면 "사본 만들기")을 눌러요. 내 계정에 ' + esc(BN) + ' 프로그램이 생기고 편집기가 열려요.', act: open },
+      { m: 'copyScript', t: '사본 만들기', d: '아래 버튼으로 구글 화면을 열고, ① <b>왼쪽 위 ⓘ(개요)</b>를 누른 다음 ② <b>오른쪽 위 겹친 종이 모양 아이콘</b>(마우스를 올리면 "사본 만들기")을 눌러요. 내 계정에 ' + esc(BN) + ' 프로그램이 생기고 편집기가 열려요.', act: open },
       { m: 'deploy', t: '[배포] → [새 배포]', d: '편집기 오른쪽 위 파란 <b>[배포]</b>를 누르고 <b>[새 배포]</b>를 골라요. 편집기 첫 화면에도 같은 안내가 적혀 있어요.' }
     ] : [
       { m: 'copySheet', t: '사본 만들기', d: '아래 버튼으로 구글 화면을 열고 파란 <b>[사본 만들기]</b>를 눌러요.', act: open },

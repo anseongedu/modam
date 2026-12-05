@@ -262,7 +262,7 @@
   function teacherLink() { return S.teacher && S.teacher.key ? location.origin + location.pathname + '?s=' + encodeURIComponent(API.sid) + '#k=' + encodeURIComponent(S.teacher.key) : ''; }
   function showWelcome() {
     const link = teacherLink();
-    openModal('<h2>설치가 끝났어요! 🎉</h2><p style="line-height:1.75">이 컴퓨터에서는 다음부터 바로 열려요. 다른 컴퓨터나 휴대폰에서는 아래 <b>선생님 전용 주소</b>로 들어오면 돼요. 먼저 <b>"샘플 보드"</b>를 열어 둘러보세요.</p>'
+    openModal('<h2>설치가 끝났어요! 🎉</h2><p style="line-height:1.75">이 컴퓨터에서는 다음부터 바로 열려요. 다른 컴퓨터나 휴대폰에서는 아래 <b>선생님 전용 주소</b>로 들어오면 돼요. 먼저 <b>"샘플 보드"</b>를 열어 둘러보세요. 글과 사진은 모두 드라이브 <b>"' + esc(BN) + '" 폴더</b> 안에만 저장돼요.</p>'
       + '<div class="banner" style="margin-top:14px;word-break:break-all;font-size:13px">' + esc(link) + '</div>'
       + '<p class="muted" style="font-size:13px;line-height:1.6">⚠ 이 주소는 선생님 열쇠예요. 학생에게는 보드를 만든 뒤 나오는 QR을 나눠 주세요. 주소를 잃어버려도 드라이브 "' + esc(BN) + '" 폴더의 "내 ' + esc(BN) + ' 주소" 문서에 적어 두었어요.</p>'
       + '<div class="foot"><button class="btn" data-act="copy-teacher-link">주소 복사</button><button class="btn primary" data-act="welcome-new-board">첫 보드 만들기</button></div>');
