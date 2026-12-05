@@ -10,7 +10,12 @@
   const BN = (CFG.brand && CFG.brand.name) || '모담';
   const DONE_KEY = 'modam:installed';
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-  const copyUrl = () => CFG.copyUrl || CFG.templateCopyUrl || '';
+  // 스크립트 공유 주소(…/d/ID/edit)는 바로 "개요" 화면(…/home/projects/ID)으로 열어요. 거기서 오른쪽 위 [사본 만들기]만 누르면 돼요.
+  const copyUrl = () => {
+    const u = CFG.copyUrl || CFG.templateCopyUrl || '';
+    const m = u.match(/script\.google\.com\/(?:d|home\/projects)\/([A-Za-z0-9_-]{20,})/);
+    return m ? 'https://script.google.com/home/projects/' + m[1] : u;
+  };
   const kind = () => CFG.copyKind === 'sheet' ? 'sheet' : 'script';
   const media = n => (CFG.guideMedia || {})[n] || '';
 
@@ -18,8 +23,8 @@
   const ring = '<i class="gm-ring" aria-hidden="true"></i><i class="gm-hand" aria-hidden="true">👆</i>';
   const win = (title, body) => '<div class="gm"><div class="gm-top"><i></i><i></i><i></i><span>' + title + '</span></div><div class="gm-body">' + body + '</div></div>';
   const MOCK = {
-    copyScript: () => win('script.google.com', '<div class="gm-ed"><div class="gm-rail"><span class="gm-ico tg">ⓘ' + ring + '</span><span class="gm-ico">‹›</span><span class="gm-ico">⏱</span></div>'
-      + '<div class="gm-main"><div class="gm-bar"><b>' + BN + ' 프로그램</b><span class="gm-ro">보기 전용</span><span class="gm-sp"></span><span class="gm-icobtn tg2"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h2"/></svg>' + ring.replace('gm-ring', 'gm-ring d2').replace('gm-hand', 'gm-hand d2') + '<em class="gm-tip">사본 만들기</em></span><span class="gm-ico">☆</span></div>'
+    copyScript: () => win('script.google.com', '<div class="gm-ed"><div class="gm-rail"><span class="gm-ico on">ⓘ</span><span class="gm-ico">‹›</span><span class="gm-ico">⏱</span></div>'
+      + '<div class="gm-main"><div class="gm-bar"><b>개요</b><span class="gm-ro">' + BN + ' 프로그램</span><span class="gm-sp"></span><span class="gm-icobtn tg"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h2"/></svg>' + ring + '<em class="gm-tip">사본 만들기</em></span><span class="gm-ico">☆</span></div>'
       + '<div class="gm-code"><i></i><i style="width:70%"></i><i style="width:85%"></i><i style="width:50%"></i></div></div></div>'),
     copySheet: () => win('docs.google.com', '<div class="gm-dlg"><b>문서를 복사하시겠어요?</b><p>' + BN + ' 시작하기 사본</p><span class="gm-btn tg">사본 만들기' + ring + '</span></div>'),
     openScript: () => win('docs.google.com', '<div class="gm-menu"><span>파일</span><span>수정</span><span>보기</span><span class="tg">확장 프로그램' + ring + '</span></div><div class="gm-drop"><span>부가기능</span><span>매크로</span><span class="tg2"><b>Apps Script</b>' + ring.replace('gm-ring', 'gm-ring d2').replace('gm-hand', 'gm-hand d2') + '</span></div>'),
@@ -43,7 +48,7 @@
     const url = copyUrl();
     const open = url ? '<a class="btn primary big gs-go" href="' + esc(url) + '" target="_blank" rel="noopener">구글에서 사본 만들기 열기 ↗</a>' : '<div class="banner warn">배포자가 config.js에 copyUrl(사본 주소)을 적으면 이 버튼이 열려요.</div>';
     const list = kind() === 'script' ? [
-      { m: 'copyScript', t: '사본 만들기', d: '아래 버튼으로 구글 화면을 열고, ① <b>왼쪽 위 ⓘ(개요)</b>를 누른 다음 ② <b>오른쪽 위 겹친 종이 모양 아이콘</b>(마우스를 올리면 "사본 만들기")을 눌러요. 내 계정에 ' + esc(BN) + ' 프로그램이 생기고 편집기가 열려요.', act: open },
+      { m: 'copyScript', t: '사본 만들기', d: '아래 버튼을 누르면 구글 화면이 열려요. <b>오른쪽 위 겹친 종이 모양 아이콘</b>(마우스를 올리면 "사본 만들기")만 누르면 돼요. 내 계정에 ' + esc(BN) + ' 프로그램이 생기고 편집기가 열려요.', act: open },
       { m: 'deploy', t: '[배포] → [새 배포]', d: '편집기 오른쪽 위 파란 <b>[배포]</b>를 누르고 <b>[새 배포]</b>를 골라요. 편집기 첫 화면에도 같은 안내가 적혀 있어요.' }
     ] : [
       { m: 'copySheet', t: '사본 만들기', d: '아래 버튼으로 구글 화면을 열고 파란 <b>[사본 만들기]</b>를 눌러요.', act: open },
@@ -99,14 +104,14 @@
   }
 
   // ── 설치 안내 페이지 (?install)
-  function renderInstall(app, logo) {
+  function renderInstall(app, logo, opt) {
     document.title = BN + ' 설치 안내';
     try { localStorage.removeItem(DONE_KEY + ':now'); } catch (e) { /* 무시 */ }
     const list = steps(); let i = 0;
     const startedAt = Date.now();
     app.innerHTML = '<div class="gs-page"><header class="gs-head">' + logo + '<a class="btn ghost" href="./">처음으로</a></header>'
       + '<div class="gs-hero"><h1>1분이면 내 ' + esc(BN) + '이 생겨요</h1><p>구글 화면에서 <b>' + list.length + '번</b>만 따라 누르면 돼요. 프로그램을 깔 필요가 없어요.</p>'
-      + (canPip() ? '<small>🪟 [구글에서 사본 만들기 열기]를 누르면 이 안내가 작은 창으로 구글 화면 위에 함께 떠요. 보면서 따라 하세요.</small>'
+      + (canPip() ? '<small>🪟 이 안내가 작은 창으로 구글 화면 위에 함께 떠 있어요. 보면서 따라 하세요. ' + (opt && opt.pip ? '' : '<button class="lnk" data-g="pip">안내창 띄우기</button>') + '</small>'
         : '<small>💡 화면 나누기: <b>윈도우 키 + ←</b>로 이 창을 왼쪽에, 구글 창은 <b>윈도우 키 + →</b>로 오른쪽에 두면 보면서 따라 하기 편해요.</small>')
       + '</div><div class="gs-grid"><ol class="gs-list" id="gsList"></ol><div id="gsCur"></div></div>'
       + '<p class="gs-foot">⚠ 휴대폰에서는 설치할 수 없어요. PC(크롬·엣지·웨일)에서 열어 주세요. 설치가 끝나면 휴대폰·태블릿 어디서든 쓸 수 있어요.</p></div>';
@@ -122,10 +127,11 @@
       const g = e.target.closest('[data-g]'), go = e.target.closest('[data-go]');
       if (go) return setI(Number(go.dataset.go));
       if (!g) return;
+      if (g.dataset.g === 'pip') { openPip(list, () => i, setI).catch(() => { /* 안 되면 이 페이지로 안내 */ }); return; }
       setI(i + (g.dataset.g === 'next' ? 1 : -1));
     });
-    // 사본 만들기 버튼을 누르는 순간, 안내창을 구글 화면 위에 띄워요 (크롬·엣지). 단계는 선생님이 [다음]으로 넘겨요.
-    app.addEventListener('click', e => { if (e.target.closest('.gs-go') && canPip() && !pip) openPip(list, () => i, setI).catch(() => { /* 안 되면 이 페이지로 안내 */ }); }, true);
+    // 메인 페이지에서 설치 안내로 들어왔다면, 그 클릭으로 안내창을 바로 띄워요 (크롬·엣지)
+    if (opt && opt.pip && canPip() && !pip) openPip(list, () => i, setI).catch(() => { /* 안 되면 이 페이지로 안내 */ });
     window.addEventListener('storage', e => {
       if (e.key === DONE_KEY && Number(e.newValue) > startedAt) {
         try { localStorage.setItem(DONE_KEY + ':now', '1'); } catch (err) { /* 무시 */ }

@@ -172,7 +172,7 @@
       + '<h1 class="lp-name">' + esc(B.name) + '</h1>'
       + '<p class="lp-sub">' + esc(B.sub) + '</p>'
       + '<p class="lp-desc">학생은 QR로 들어와 말풍선에 생각을 붙이고, 모든 글과 사진은 선생님 구글 드라이브에 차곡차곡 쌓여요. 보드 개수 제한도, 운영 서버도, 비용도 없어요.</p>'
-      + '<div class="lp-cta"><a class="btn lp-main" href="' + esc(installHref) + '"' + (window.DORAN_FORCE_DEMO ? ' data-act="lp-go"' : '') + '>1분 만에 내 ' + esc(B.name) + ' 만들기</a>'
+      + '<div class="lp-cta"><a class="btn lp-main" href="' + esc(installHref) + '"' + (window.DORAN_FORCE_DEMO ? ' data-act="lp-go"' : ' data-install') + '>1분 만에 내 ' + esc(B.name) + ' 만들기</a>'
       + '<a class="btn lp-sec" href="' + demoHref + '">체험 보드 열기</a></div>'
       + '<p class="lp-mini">이미 설치했나요? <button class="lnk" data-act="lp-mine">내 ' + esc(B.name) + ' 주소로 가기</button></p>'
       + '</div><div class="lp-pic">' + board + '</div></section>'
@@ -185,7 +185,7 @@
       + '<li><b>사본 만들기</b><p>설치 안내를 열고 [사본 만들기]를 누르면 내 구글 계정에 ' + esc(B.name) + ' 프로그램이 생겨요.</p></li>'
       + '<li><b>[배포] 몇 번 누르기</b><p>[배포 → 새 배포 → 배포]. 누를 곳을 움직이는 그림으로 하나씩 짚어 드려요.</p></li>'
       + '<li><b>승인하고 주소 클릭</b><p>"' + esc(B.name) + '이 만든 파일만" 다루도록 허락하고 주소를 누르면, 드라이브에 폴더와 샘플 보드가 생기고 선생님 화면이 열려요.</p></li></ol>'
-      + '<a class="btn lp-main inv" href="' + installHref + '"' + (window.DORAN_FORCE_DEMO ? ' data-act="lp-nocopy"' : '') + '>설치 안내 따라 하기</a>'
+      + '<a class="btn lp-main inv" href="' + installHref + '"' + (window.DORAN_FORCE_DEMO ? ' data-act="lp-nocopy"' : ' data-install') + '>설치 안내 따라 하기</a>'
       + '<div class="lp-note"><b>마음 놓고 설치하세요</b><ul><li><b>무서운 경고창 없이</b>: ' + esc(B.name) + '은 구글이 권장하는 가장 좁은 권한("이 앱이 만든 파일만")만 써요.</li><li><b>보면서 따라 하기</b>: 크롬·엣지에서는 작은 안내창을 구글 화면 위에 띄워 두고 따라 할 수 있어요.</li><li><b>주소를 잃어버려도</b>: 드라이브 "' + esc(B.name) + '" 폴더의 "내 ' + esc(B.name) + ' 주소" 문서에 적혀 있어요.</li></ul></div></div></section>'
       + '<section class="lp-sec-wrap" id="safe"><h2 class="lp-h2">학생 정보는 선생님 드라이브에만</h2><p class="lp-lead">' + esc(B.name) + '을 만든 사람도, 교육청도 학생 글을 볼 수 없어요.</p><div class="lp-safe">'
       + '<div><h3>어디에 저장되나요</h3><p>보드마다 선생님 드라이브 "' + esc(B.name) + '" 폴더 안에 폴더가 생기고, 글은 구글 시트에, 사진·파일은 "첨부파일" 폴더에 저장돼요.</p></div>'
@@ -1182,5 +1182,15 @@
   });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeModal(); $$('.lightbox,.qr-full').forEach(d => d.remove()); } });
   window.addEventListener('hashchange', () => { if (!params.get('b')) route(); });
+  // 메인 페이지의 설치 버튼: 같은 클릭으로 설치 안내를 열면서 안내창(구글 화면 위에 뜨는 작은 창)도 함께 띄워요
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a[data-install]');
+    if (!a || !window.ModamGuide || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    history.pushState(null, '', '?install');
+    window.scrollTo(0, 0);
+    ModamGuide.renderInstall(app, logo(true), { pip: true });
+  }, true);
+  window.addEventListener('popstate', () => location.reload());
   route();
 })();
