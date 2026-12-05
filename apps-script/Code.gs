@@ -1,3 +1,15 @@
+// ══════════════════════════════════════════════════════
+//   👋 모담 설치, 거의 다 됐어요! 아래 순서대로 눌러 주세요.
+//
+//   1. ↗ 오른쪽 위 파란 [배포] → [새 배포]
+//   2. ⚙ [유형 선택] 옆 톱니바퀴 → [웹 앱] → 아래 [배포]
+//   3. ✅ [액세스 승인] → 내 계정 → [허용]
+//   4. 🔗 마지막 창의 "웹 앱" 주소(…/exec)를 누르면 끝!
+//
+//   이 아래 코드는 고치지 않아도 돼요.
+//   모담은 선생님 드라이브에서 "모담이 만든 파일"만 다뤄요.
+// ══════════════════════════════════════════════════════
+
 /**
  * 모담 (함께 나누는 시간에 안성맞춤) — 데이터 처리(백엔드)
  *
@@ -6,7 +18,7 @@
  * 화면(프런트엔드)은 GitHub Pages에 있고, 이 스크립트와 주고받기만 합니다.
  */
 
-const APP_VERSION = '1.5.0';
+const APP_VERSION = '1.6.0';
 const APP_NAME = '모담';
 
 // ▼ 배포하는 개발자가 한 번만 바꾸는 값 (선생님은 건드리지 않아요)
@@ -33,7 +45,7 @@ const H = {
 
 function doGet(e) {
   const p = (e && e.parameter) || {};
-  if (p.api === 'ping') return json_({ ok: true, version: APP_VERSION, ready: isReady_(), install: ADV_() ? 'auto' : 'copy' });
+  if (p.api === 'ping') return json_({ ok: true, version: APP_VERSION, ready: isReady_(), mode: ADV_() ? 'file' : 'legacy' });
   const page = (msg) => HtmlService.createHtmlOutput('<meta name="viewport" content="width=device-width,initial-scale=1"><div style="font-family:sans-serif;padding:40px;line-height:1.7;max-width:520px;margin:auto">' + msg + '</div>').setTitle(APP_NAME);
   const live = (ScriptApp.getService().getUrl() || '').match(/\/s\/([^/]+)\/(exec|dev)/);
   if (live && live[2] === 'dev') return page('<h2>테스트 주소예요</h2><p>지금 연 주소는 선생님만 볼 수 있는 <b>테스트 주소</b>라서 학생은 들어올 수 없어요.</p><p>편집기에서 <b>[배포 → 새 배포]</b>로 만든 뒤, 마지막 창의 <b>웹 앱 주소</b>를 눌러 주세요.</p>');
@@ -46,7 +58,10 @@ function doGet(e) {
       if (!isReady_()) { autoSetup_(); welcome = pr.getProperty('TEACHER_KEY'); }
       if (!pr.getProperty('DEPLOY_ID')) { pr.setProperty('DEPLOY_ID', live[1]); welcome = welcome || pr.getProperty('TEACHER_KEY'); }
     });
-    if (welcome) { try { writeStartSheet_(); } catch (err) { /* 시작하기 시트가 없어도 괜찮아요 */ } }
+    if (welcome) {
+      try { writeAddressDoc_(); } catch (err) { /* 주소 문서는 없어도 괜찮아요 */ }
+      try { if (typeof writeStartSheet_ === 'function') writeStartSheet_(); } catch (err) { /* 예전 방식 시작하기 시트 */ }
+    }
   }
   const id = deploymentId_();
   let url = FRONTEND_URL + '?s=' + encodeURIComponent(id);
@@ -73,7 +88,7 @@ function doPost(e) {
 }
 
 const ACTIONS = {
-  ping: () => ({ version: APP_VERSION, ready: isReady_(), install: ADV_() ? 'auto' : 'copy', scriptId: ADV_() ? ScriptApp.getScriptId() : '', deployId: ADV_() ? (props_().getProperty('DEPLOY_ID') || '') : '' }),
+  ping: () => ({ version: APP_VERSION, ready: isReady_(), mode: ADV_() ? 'file' : 'legacy', scriptId: ScriptApp.getScriptId() }),
   teacherLogin, resetTeacherKey, boardInfo, join, listPosts, createPost, heart, deletePost,
   approvePost: r => (needTeacher_(r), setPostStatus_(r.boardId, r.postId, 'visible')),
   getFile,
@@ -97,7 +112,7 @@ function teacherLogin(r) {
   const okPw = r.password && pr.getProperty('TEACHER_HASH') && hash_(String(r.password), pr.getProperty('TEACHER_SALT')) === pr.getProperty('TEACHER_HASH');
   if (!okKey && !okPw) {
     failCount_('teacher');
-    throw new Error(r.key ? '선생님 전용 주소가 바뀌었어요. 시트 메뉴 [' + APP_NAME + ' → 내 ' + APP_NAME + ' 열기]에서 새 주소를 받아 주세요.'
+    throw new Error(r.key ? '선생님 전용 주소가 바뀌었어요. 드라이브 "' + APP_NAME + '" 폴더의 "내 ' + APP_NAME + ' 주소" 문서에서 새 주소를 확인해 주세요.'
       : (pr.getProperty('TEACHER_HASH') ? '선생님 비밀번호가 맞지 않아요.' : '아직 비밀번호를 정하지 않았어요. 즐겨찾기한 선생님 전용 주소로 들어와 주세요.'));
   }
   failReset_('teacher');
@@ -115,11 +130,13 @@ function changeTeacherPassword(r) {
 // 선생님 전용 주소의 열쇠를 새로 만들어요 (예전 주소는 더 이상 안 열려요)
 function resetTeacherKey(r) {
   needTeacher_(r);
-  return { key: newTeacherKey_() };
+  const key = newTeacherKey_();
+  try { writeAddressDoc_(); } catch (e) { /* 주소 문서는 없어도 괜찮아요 */ }
+  return { key: key };
 }
 
 function newTeacherKey_() {
-  const key = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '').slice(0, 32);
+  const key = Utilities.getUuid().replace(/-/g, '').slice(0, 16);
   props_().setProperty('TEACHER_KEY', key);
   return key;
 }
@@ -129,6 +146,8 @@ function newTeacherKey_() {
 function guardCopy_() {
   const pr = props_(), mid = pr.getProperty('MASTER_ID');
   if (!mid) return;
+  const sid = pr.getProperty('SCRIPT_ID');
+  if (sid && sid !== ScriptApp.getScriptId()) { pr.deleteAllProperties(); return; }
   let ss = null;
   try { ss = SSX().getActiveSpreadsheet(); } catch (e) { ss = null; }
   if (ss && ss.getId() !== mid) pr.deleteAllProperties();
@@ -148,7 +167,7 @@ function autoSetup_() {
   if (!root) root = DRX().createFolder(APP_NAME);
   DRX().getFileById(ss.getId()).moveTo(root);
   ss.rename(APP_NAME + ' 데이터 (지우지 마세요)');
-  pr.setProperties({ MASTER_ID: ss.getId(), ROOT_ID: root.getId() });
+  pr.setProperties({ MASTER_ID: ss.getId(), ROOT_ID: root.getId(), SCRIPT_ID: ScriptApp.getScriptId() });
   if (!pr.getProperty('TEACHER_KEY')) newTeacherKey_();
 }
 
@@ -668,6 +687,25 @@ function ensureSheet_(ss, name, headers) {
   return sh;
 }
 
+/** 드라이브 "모담" 폴더에 선생님 전용 주소를 적은 문서를 만들어 둬요 (주소를 잃어버렸을 때 찾는 곳) */
+function writeAddressDoc_() {
+  if (!ADV_()) return;
+  const pr = props_(), id = pr.getProperty('DEPLOY_ID') || deploymentId_(), key = pr.getProperty('TEACHER_KEY');
+  if (!id || !key || !pr.getProperty('ROOT_ID')) return;
+  const url = FRONTEND_URL + '?s=' + encodeURIComponent(id) + '#k=' + encodeURIComponent(key);
+  const html = '<html><body><h1>내 ' + APP_NAME + ' 주소</h1>'
+    + '<p>이 문서는 <b>선생님만</b> 보세요. 아래 주소로 들어가면 어느 기기에서든 비밀번호 없이 선생님 화면이 열려요.</p>'
+    + '<p><a href="' + url + '">' + url + '</a></p>'
+    + '<h2>학생에게는</h2><p>보드를 만든 뒤 나오는 QR이나 학생 링크를 나눠 주세요. 이 주소는 나눠 주지 마세요.</p>'
+    + '<h2>주소가 남에게 알려졌다면</h2><p>선생님 화면 [설정 → 새 주소 만들기]를 누르면 예전 주소는 막히고, 이 문서도 새 주소로 바뀌어요.</p>'
+    + '</body></html>';
+  const blob = Utilities.newBlob(html, 'text/html', 'address.html');
+  const old = pr.getProperty('ADDR_DOC_ID');
+  if (old) { try { Drive.Files.update({}, old, blob); return; } catch (e) { /* 지워졌으면 새로 만들어요 */ } }
+  const f = Drive.Files.create({ name: '내 ' + APP_NAME + ' 주소 (선생님만 보세요)', mimeType: 'application/vnd.google-apps.document', parents: [pr.getProperty('ROOT_ID')] }, blob);
+  pr.setProperty('ADDR_DOC_ID', f.id);
+}
+
 function deploymentId_() {
   const saved = props_().getProperty('DEPLOY_ID');
   const url = ScriptApp.getService().getUrl() || '';
@@ -679,9 +717,9 @@ function deploymentId_() {
 /**
  * 저장소 연결
  *
- * 자동 설치(웹에서 [구글로 설치])로 만든 스크립트는 "모담이 만든 파일만" 다루는 권한(drive.file)만 써요.
+ * 지금 설치 방식(appsscript.json에 drive.file 권한만)에서는 "모담이 만든 파일만" 다뤄요.
  * 이때는 구글 시트·드라이브 고급 서비스(Sheets, Drive API)로 저장하고,
- * 예전 방식(시트 사본 + 직접 배포)에서는 기본 서비스(SpreadsheetApp, DriveApp)를 그대로 써요.
+ * 예전 방식(v1.4 이하, 시트 메뉴가 있던 사본)에서는 기본 서비스(SpreadsheetApp, DriveApp)를 그대로 써요.
  * Code.gs는 SSX(), DRX()만 부르면 되고, 어느 쪽인지 신경 쓰지 않아요.
  */
 

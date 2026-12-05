@@ -1,8 +1,8 @@
 // 배포하는 개발자가 바꾸는 설정 (선생님은 건드리지 않아요)
 window.DORAN_CONFIG = {
-  version: '1.5.0',
+  version: '1.6.0',
   // 선생님 스크립트(Code.gs)의 최신 버전. 이것보다 낮은 선생님에게만 업데이트 안내가 떠요.
-  latestBackend: '1.5.0',
+  latestBackend: '1.6.0',
 
   // 이름과 문구: 여기만 바꾸면 화면 전체에 반영돼요
   brand: {
@@ -15,11 +15,11 @@ window.DORAN_CONFIG = {
   // GitHub 저장소 주소
   repoUrl: 'https://github.com/anseongedu/modam',
 
-  // 템플릿 시트 "사본 만들기" 링크 (예: https://docs.google.com/spreadsheets/d/시트ID/copy)
-  // 이 주소가 있어야 메인 페이지의 [1분 만에 시작하기] 버튼이 바로 사본 만들기로 연결돼요.
-  // 자동 설치용 구글 로그인 키(OAuth 클라이언트 ID). 비어 있으면 예전 방식(시트 사본)으로 안내해요.
- googleClientId: '45029045470-ud54k7rvsiv04akliv4v032vi5850u27.apps.googleusercontent.com',
-  templateCopyUrl: 'https://docs.google.com/spreadsheets/d/1peXHOYzt_IsZct2OiAA-ihsaMpuUTU4c1iHpriLPlZ8/copy',
+  // 설치용 사본 주소. 스크립트 공유 주소(…/d/스크립트ID/edit) 또는 시트 사본 주소(…/copy)
+  copyUrl: '',
+  copyKind: 'script',          // 'script'(스크립트 파일 공유) 또는 'sheet'(시트 사본)
+  // 실제 화면 녹화 GIF가 있으면 단계별로 적어요. 예: { copyScript: 'img/guide/1.gif', deploy: 'img/guide/2.gif' }
+  guideMedia: {},
 
   // 갤러리 자랑하기 신청서(구글 설문) 주소. 비워 두면 버튼을 숨겨요.
   galleryFormUrl: ''

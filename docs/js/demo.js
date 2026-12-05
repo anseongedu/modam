@@ -94,7 +94,7 @@
     DriveApp: { getFolderById: id => folderObj(id), getFileById: id => fileObj(id), Access: {}, Permission: {} },
     ContentService: { createTextOutput: s => ({ s: s, setMimeType() { return this; } }), MimeType: { JSON: 1 } },
     HtmlService: { createHtmlOutput: s => ({ s: s, setTitle() { return this; }, setXFrameOptionsMode() { return this; } }), XFrameOptionsMode: {} },
-    ScriptApp: { getService: () => ({ getUrl: () => '' }) },
+    ScriptApp: { getService: () => ({ getUrl: () => '' }), getScriptId: () => 'demo-script' },
     UrlFetchApp: { fetch: (url, opt) => fakeAi(opt && opt.payload) },
     DocumentApp: { create: () => ({ getBody: () => ({ appendParagraph: () => ({ setHeading() {} }) }), saveAndClose() {}, getUrl: () => '#demo-doc', getId: () => { const id = nid('doc'); st.files[id] = { name: 'doc', parents: [] }; return id; } }), ParagraphHeading: {} }
   };

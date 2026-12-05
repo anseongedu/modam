@@ -96,7 +96,7 @@
     window.scrollTo(0, 0);
     applyTheme(document.body, 'doran');
     if (window.DORAN_FORCE_DEMO && !location.hash) return renderLanding();
-    if (params.has('install') && window.ModamInstall) return ModamInstall.render(app, logo(true));
+    if (params.has('install') && window.ModamGuide) return ModamGuide.renderInstall(app, logo(true));
     if (!API.init(params)) return renderLanding();
     const b = boardParam();
     if (b) return studentFlow(b);
@@ -112,7 +112,7 @@
         S.teacher = { token: r.token, version: r.version, key: key, hasPassword: r.hasPassword };
         API.store.set(API.key('teacher'), S.teacher);
         if (API.mode === 'gas') API.store.set('doran:lastS', API.sid);
-        if (km[2]) S.welcome = true;
+        if (km[2]) { S.welcome = true; try { localStorage.setItem('modam:installed', String(Date.now())); } catch (e2) { /* 무시 */ } }
       } catch (e) { API.store.del(API.key('teacher')); S.teacher = null; S.loginMsg = e.message; return renderTeacherLogin(); }
     }
     if (!S.teacher) return renderTeacherLogin();
@@ -136,9 +136,7 @@
     document.title = B.name + ', ' + B.tagline;
     const demoHref = window.DORAN_FORCE_DEMO ? '#demo' : '?demo=1';
     const lastS = API.store.get('doran:lastS');
-    const AUTO = !!CFG.googleClientId;
-    const installHref = AUTO ? '?install' : (CFG.templateCopyUrl || '#install');
-    const ext = !AUTO && CFG.templateCopyUrl ? ' target="_blank" rel="noopener"' : '';
+    const installHref = window.DORAN_FORCE_DEMO ? '#install' : '?install';
     const bub = (n, t, who, d) => '<div class="lp-b" style="--c:var(--n' + n + ');--d:' + d + 's"><p>' + t + '</p><span>' + who + '</span></div>';
     const cols = [
       ['더 안전하게', 1, [['학교 앞 횡단보도에 신호등이 생기면 좋겠어요.', '🐰 별빛토끼'], ['어두운 골목길에 가로등을 더 달아 주세요.', '🙈 익명'], ['놀이터 바닥이 깨져 있어요. 사진 찍어 왔어요!', '🦊 구름여우']]],
@@ -161,7 +159,7 @@
       ['정말 무료예요?', '네. ' + B.name + '은 선생님 구글 계정 안에서 돌아가서 운영 서버도, 요금도 없어요. AI 분석만 고른 AI 회사의 API 요금이 들 수 있어요(Gemini는 무료 사용량이 있어요).'],
       ['학생도 구글 계정이 있어야 하나요?', '아니요. QR이나 링크로 들어와 이름이나 닉네임만 넣으면 돼요.'],
       ['보드는 몇 개까지 만들 수 있어요?', '제한이 없어요. 선생님 구글 드라이브 용량만큼 만들 수 있고, 사진은 올리기 전에 자동으로 줄여서 용량을 아껴요.'],
-      ['설치하다 "확인하지 않은 앱" 경고가 떠요.', '선생님이 복사한 내 스크립트라서 구글이 한 번 더 확인하는 화면이에요. [고급] → [이동]을 누르면 돼요. 스크립트는 선생님 계정 안에서만 돌아가요.'],
+      ['설치하다 "확인하지 않은 앱" 경고가 떠요.', '새 버전은 가장 좁은 권한만 써서 보통은 뜨지 않아요. 예전 방식으로 설치했거나 학교 계정 정책 때문에 뜬다면 [고급] → [이동]을 누르면 돼요. 스크립트는 선생님 계정 안에서만 돌아가요.'],
       ['동시에 몇 명까지 쓸 수 있어요?', '한 반(30명 안팎)이 함께 쓰는 데 맞춰 만들었어요. 새 글은 몇 초 간격으로 자동으로 나타나요.'],
       ['학교 계정에서도 되나요?', '대부분 돼요. 학교 관리자가 Apps Script나 외부 공유를 막아 둔 경우에는 개인 구글 계정으로 설치해 주세요.']
     ];
@@ -174,27 +172,21 @@
       + '<h1 class="lp-name">' + esc(B.name) + '</h1>'
       + '<p class="lp-sub">' + esc(B.sub) + '</p>'
       + '<p class="lp-desc">학생은 QR로 들어와 말풍선에 생각을 붙이고, 모든 글과 사진은 선생님 구글 드라이브에 차곡차곡 쌓여요. 보드 개수 제한도, 운영 서버도, 비용도 없어요.</p>'
-      + '<div class="lp-cta"><a class="btn lp-main" href="' + esc(installHref) + '"' + ext + (AUTO || CFG.templateCopyUrl ? '' : ' data-act="lp-go"') + '>1분 만에 내 ' + esc(B.name) + ' 만들기</a>'
+      + '<div class="lp-cta"><a class="btn lp-main" href="' + esc(installHref) + '"' + (window.DORAN_FORCE_DEMO ? ' data-act="lp-go"' : '') + '>1분 만에 내 ' + esc(B.name) + ' 만들기</a>'
       + '<a class="btn lp-sec" href="' + demoHref + '">체험 보드 열기</a></div>'
       + '<p class="lp-mini">이미 설치했나요? <button class="lnk" data-act="lp-mine">내 ' + esc(B.name) + ' 주소로 가기</button></p>'
       + '</div><div class="lp-pic">' + board + '</div></section>'
       + '<section class="lp-facts"><div><b>무제한</b><span>보드 개수</span></div><div><b>0원</b><span>서버·이용료</span></div><div><b>1분</b><span>설치 시간</span></div><div><b>내 드라이브</b><span>글·사진 저장 위치</span></div></section>'
       + '<section class="lp-sec-wrap" id="feat"><h2 class="lp-h2">수업에서 바로 쓰는 기능</h2><p class="lp-lead">패들렛에서 자주 쓰던 기능은 그대로, 교실에 꼭 필요한 기능은 더했어요.</p>'
       + '<div class="lp-feat">' + feat.map(f => '<article><div class="fx">' + f[2] + '</div><h3>' + f[0] + '</h3><p>' + f[1] + '</p></article>').join('') + '</div>'
-      + '<p class="lp-more">그 밖에 칸형·담벼락형 보드, 테마 9가지, 사진·영상·PDF 미리보기, 말로 쓰기, 보드 PDF 저장, 입장 카드 인쇄, 갤러리 자랑하기까지 들어 있어요.</p></section>'
+      + '<p class="lp-more">그 밖에 칸형·담벼락형 보드, 색상 테마 11가지와 활동 틀 8가지, 사진·영상·PDF 미리보기, 말로 쓰기, 보드 PDF 저장, 입장 카드 인쇄, 갤러리 자랑하기까지 들어 있어요.</p></section>'
       + '<section class="lp-install" id="install"><div class="lp-in"><h2 class="lp-h2">설치는 1분이면 끝나요</h2><p class="lp-lead">프로그램을 깔 필요도, 서버도 없어요. 구글 계정 하나면 돼요.</p>'
-      + (AUTO ? '<ol class="lp-steps">'
-        + '<li><b>[구글로 설치하기]</b><p>아래 버튼을 누르고 내 구글 계정을 골라 [허용]을 눌러요. 편집기도, 복사도 필요 없어요.</p></li>'
-        + '<li><b>자동으로 만들어져요</b><p>' + esc(B.name) + ' 프로그램이 내 계정에 저절로 만들어지고 배포돼요. 처음 한 번은 구글 설정의 스위치 하나만 켜면 돼요.</p></li>'
-        + '<li><b>[허용] 한 번이면 끝</b><p>마지막 화면에서 [허용]을 누르면 드라이브에 폴더가 생기고 선생님 화면이 바로 열려요.</p></li></ol>'
-        + '<a class="btn lp-main inv" href="?install">구글로 설치하기</a>'
-        + '<div class="lp-note"><b>안심하세요</b><ul><li><b>내 드라이브에만 저장</b>: ' + esc(B.name) + '은 자기가 만든 파일만 다룰 수 있어요. 선생님의 다른 파일은 볼 수 없어요.</li><li><b>업데이트도 버튼 하나</b>: 새 버전이 나오면 선생님 화면의 [바로 업데이트]만 누르면 돼요. 주소와 QR은 그대로예요.</li></ul></div></div></section>'
-      : '<ol class="lp-steps">'
-      + '<li><b>사본 만들기</b><p>아래 버튼을 누르고 구글 화면에서 [사본 만들기]를 눌러요. 내 드라이브에 ' + esc(B.name) + ' 시트가 생겨요.</p></li>'
-      + '<li><b>[배포] 버튼 누르기</b><p>시트 첫 화면 그림대로 [확장 프로그램 → Apps Script] → [배포 → 새 배포 → 웹 앱 → 배포]를 누르고 한 번 허락해요.</p></li>'
-      + '<li><b>주소 한 번 누르면 끝</b><p>마지막 창의 웹 앱 주소를 누르면 폴더와 데이터가 자동으로 만들어지고 선생님 화면이 바로 열려요. 비밀번호도 필요 없어요.</p></li></ol>'
-      + '<a class="btn lp-main inv" href="' + esc(CFG.templateCopyUrl || '#install') + '"' + ext + (CFG.templateCopyUrl ? '' : ' data-act="lp-nocopy"') + '>사본 만들기로 시작하기</a>'
-      + '<div class="lp-note"><b>처음 한 번, 구글이 이렇게 물어볼 수 있어요</b><ul><li><b>"Google에서 확인하지 않은 앱"</b>: 선생님이 복사한 내 스크립트라서 뜨는 화면이에요. [고급] → [이동]을 눌러요.</li><li><b>한 번만 허락하면 끝</b>: 권한은 [배포] 할 때 딱 한 번 물어봐요. 그 뒤로는 묻지 않아요.</li></ul></div></div></section>')
+      + '<ol class="lp-steps">'
+      + '<li><b>사본 만들기</b><p>설치 안내를 열고 [사본 만들기]를 누르면 내 구글 계정에 ' + esc(B.name) + ' 프로그램이 생겨요.</p></li>'
+      + '<li><b>[배포] 몇 번 누르기</b><p>[배포 → 새 배포 → 웹 앱 → 배포]. 누를 곳을 움직이는 그림으로 하나씩 짚어 드려요.</p></li>'
+      + '<li><b>[허용] 누르고 주소 클릭</b><p>"' + esc(B.name) + '이 만든 파일만" 다루도록 허락하면, 드라이브에 폴더가 생기고 선생님 화면이 바로 열려요.</p></li></ol>'
+      + '<a class="btn lp-main inv" href="' + installHref + '"' + (window.DORAN_FORCE_DEMO ? ' data-act="lp-nocopy"' : '') + '>설치 안내 따라 하기</a>'
+      + '<div class="lp-note"><b>마음 놓고 설치하세요</b><ul><li><b>무서운 경고창 없이</b>: ' + esc(B.name) + '은 구글이 권장하는 가장 좁은 권한("이 앱이 만든 파일만")만 써요.</li><li><b>보면서 따라 하기</b>: 크롬·엣지에서는 작은 안내창을 구글 화면 위에 띄워 두고 따라 할 수 있어요.</li><li><b>주소를 잃어버려도</b>: 드라이브 "' + esc(B.name) + '" 폴더의 "내 ' + esc(B.name) + ' 주소" 문서에 적혀 있어요.</li></ul></div></div></section>'
       + '<section class="lp-sec-wrap" id="safe"><h2 class="lp-h2">학생 정보는 선생님 드라이브에만</h2><p class="lp-lead">' + esc(B.name) + '을 만든 사람도, 교육청도 학생 글을 볼 수 없어요.</p><div class="lp-safe">'
       + '<div><h3>어디에 저장되나요</h3><p>보드마다 선생님 드라이브 "' + esc(B.name) + '" 폴더 안에 폴더가 생기고, 글은 구글 시트에, 사진·파일은 "첨부파일" 폴더에 저장돼요.</p></div>'
       + '<div><h3>사진은 누가 보나요</h3><p>첨부파일은 "링크가 있는 사람만 보기"로 저장돼서 보드 안에서만 보여요. 학교 정책으로 막히면 ' + esc(B.name) + '이 직접 전달하는 방식으로 바뀌어요.</p></div>'
@@ -219,7 +211,7 @@
     app.innerHTML = '<div class="center"><form class="panel" id="tl">' + logo(true)
       + '<h1>선생님 화면</h1>'
       + (S.loginMsg ? '<div class="banner warn" style="margin-top:12px">' + esc(S.loginMsg) + '</div>' : '')
-      + (demo ? '' : '<p class="muted" style="margin-top:8px;font-size:14.5px;line-height:1.7">즐겨찾기한 <b>선생님 전용 주소</b>로 들어오면 비밀번호 없이 바로 열려요.<br>주소를 잃어버렸다면 구글 드라이브의 <b>"' + esc(BN) + ' 데이터 (지우지 마세요)"</b> 시트를 열고 메뉴 <b>[' + esc(BN) + ' → 내 ' + esc(BN) + ' 열기]</b>를 눌러 주세요.</p>')
+      + (demo ? '' : '<p class="muted" style="margin-top:8px;font-size:14.5px;line-height:1.7">즐겨찾기한 <b>선생님 전용 주소</b>로 들어오면 비밀번호 없이 바로 열려요.<br>주소를 잃어버렸다면 구글 드라이브 <b>"' + esc(BN) + '" 폴더</b>의 <b>"내 ' + esc(BN) + ' 주소"</b> 문서를 열어 보세요.</p>')
       + '<label class="field" style="margin-top:20px"><span>' + (demo ? '선생님 비밀번호' : '비밀번호를 정해 두었다면') + '</span><input class="input" type="password" name="pw" autocomplete="current-password"' + (demo ? ' value="1234" autofocus' : '') + '></label>'
       + '<button class="btn primary big" type="submit">들어가기</button><div class="err" id="err"></div>'
       + (demo ? '<div class="banner" style="margin-top:14px;line-height:1.7;display:block">체험용 선생님 비밀번호는 <b>1234</b>예요.<br>학생으로 들어가면 3학년 2반은 그림 <b>🍎 ⭐ 🌈</b>, 6학년 1반은 <b>1234</b>를 눌러요.<br>목록 끝쪽의 <b>달빛강아지</b>처럼 아직 글을 안 쓴 친구로 들어가면 답 가리기를 볼 수 있어요.<br><span class="muted" style="font-size:13px">체험 데이터는 이 브라우저에만 저장돼요.</span><div style="margin-top:10px"><button class="btn" type="button" data-act="demo-student">학생으로 들어가 보기</button></div></div>' : '')
@@ -255,18 +247,16 @@
     S.ping = ping;
     const older = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; };
     const rname = id => (rosters.find(r => r.id === id) || {}).name || '명단';
-    const isAuto = ping && ping.install === 'auto' && ping.scriptId && ping.deployId && CFG.googleClientId && window.ModamInstall;
-    const ver = isAuto && older(S.teacher.version, CFG.latestBackend || CFG.version)
-      ? '<div class="banner" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;line-height:1.6"><span style="flex:1;min-width:200px">새 버전(' + esc(CFG.latestBackend || CFG.version) + ')이 있어요. 지금은 ' + esc(S.teacher.version) + '예요. 버튼 하나로 바뀌고, 주소와 학생 QR은 그대로예요.</span><button class="btn primary" data-act="auto-update">바로 업데이트</button></div>'
-      : S.teacher.version && older(S.teacher.version, CFG.latestBackend || CFG.version)
-      ? '<div class="banner" style="display:block;line-height:1.7">새 버전(' + esc(CFG.latestBackend || CFG.version) + ')이 있어요. 지금은 ' + esc(S.teacher.version) + '예요.<br>구글 드라이브의 <b>"' + esc(BN) + ' 데이터 (지우지 마세요)"</b> 시트를 열고 위쪽 메뉴 <b>[' + esc(BN) + ' → 업데이트하기]</b>를 누르면 3분이면 끝나요. 주소와 학생 QR은 그대로예요. <span class="muted">업데이트하지 않아도 지금처럼 쓸 수 있어요.</span></div>' : '';
+    const ver = S.teacher.version && older(S.teacher.version, CFG.latestBackend || CFG.version)
+      ? '<div class="banner" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;line-height:1.6"><span style="flex:1;min-width:200px">새 버전(' + esc(CFG.latestBackend || CFG.version) + ')이 나왔어요. 지금은 ' + esc(S.teacher.version) + '예요. 시간 날 때 3분이면 바꿀 수 있고, 주소와 학생 QR은 그대로예요.</span><button class="btn primary" data-act="upd-open">업데이트 도우미</button></div>'
+      : '';
     app.innerHTML = teacherTop('home') + '<div class="page">' + ver
       + '<h2>내 보드</h2><p class="lead">보드를 만들고 QR로 학생들을 초대해요. 모든 글과 사진은 선생님 구글 드라이브에 저장돼요.</p>'
       + '<div class="grid"><button class="bcard new" data-act="new-board">' + ICON.plus.replace('<svg', '<svg width="28" height="28" stroke="currentColor" fill="none" stroke-width="2"') + '새 보드 만들기</button>'
       + boards.slice().reverse().map(b => '<button class="bcard" data-act="open-board" data-id="' + esc(b.id) + '" style="' + themeStyle(b.theme) + '"><div class="prev"><i style="background:var(--n1)"></i><i style="background:var(--n3)"></i><i style="background:var(--n2)"></i></div>'
         + '<div class="meta"><b>' + esc(b.title) + '</b><span>' + (b.layout === 'wall' ? '담벼락형' : '칸형') + ', ' + (b.entry === 'roster' ? esc(rname(b.rosterId)) + ' 입장' : '자유 입장') + ', ' + fmtDate(b.createdAt) + '</span></div></button>').join('')
       + '</div></div>';
-    if (S.welcome) { S.welcome = false; if (window.ModamInstall) ModamInstall.reset(); showWelcome(); }
+    if (S.welcome) { S.welcome = false; showWelcome(); }
   }
 
   function teacherLink() { return S.teacher && S.teacher.key ? location.origin + location.pathname + '?s=' + encodeURIComponent(API.sid) + '#k=' + encodeURIComponent(S.teacher.key) : ''; }
@@ -274,31 +264,53 @@
     const link = teacherLink();
     openModal('<h2>설치가 끝났어요! 🎉</h2><p style="line-height:1.75">이 컴퓨터는 선생님을 기억해 둘게요. 다른 컴퓨터나 휴대폰에서는 아래 <b>선생님 전용 주소</b>로 들어오면 비밀번호 없이 열려요.</p>'
       + '<div class="banner" style="margin-top:14px;word-break:break-all;font-size:13px">' + esc(link) + '</div>'
-      + '<p class="muted" style="font-size:13px;line-height:1.6">⚠ 이 주소는 선생님 열쇠예요. 학생에게는 보드를 만든 뒤 나오는 QR을 나눠 주세요. 주소를 잃어버려도 시트 메뉴 [' + esc(BN) + ' → 내 ' + esc(BN) + ' 열기]에서 다시 볼 수 있어요.</p>'
+      + '<p class="muted" style="font-size:13px;line-height:1.6">⚠ 이 주소는 선생님 열쇠예요. 학생에게는 보드를 만든 뒤 나오는 QR을 나눠 주세요. 주소를 잃어버려도 드라이브 "' + esc(BN) + '" 폴더의 "내 ' + esc(BN) + ' 주소" 문서에 적어 두었어요.</p>'
       + '<div class="foot"><button class="btn" data-act="copy-teacher-link">주소 복사</button><button class="btn primary" data-act="welcome-new-board">첫 보드 만들기</button></div>');
   }
 
-  function boardForm(b) {
-    b = b || { layout: 'columns', columns: ['첫째 칸', '둘째 칸', '셋째 칸'], theme: 'doran', entry: (S.rosters && S.rosters.length) ? 'roster' : 'free', hideAnswers: false, allowAnon: true, filterOn: true };
+  // 새 보드 틀: 고르면 칸·옵션·테마가 알맞게 채워져요
+  const BOARD_TPL = [
+    { k: 'blank', ic: '📌', name: '빈 담벼락', sub: '자유롭게 붙이는 보드', d: { layout: 'wall', columns: [], theme: 'doran' }, ph: '예: 오늘의 생각 나누기' },
+    { k: 'idea', ic: '💡', name: '생각 모으기', sub: '주제별 칸에 나눠 써요', d: { layout: 'columns', columns: ['좋은 점', '아쉬운 점', '바라는 점'], theme: 'spring' }, ph: '예: 우리 동네에 꼭 필요한 것은?' },
+    { k: 'debate', ic: '⚖️', name: '찬반 토론', sub: '찬성·반대·질문 칸', d: { layout: 'columns', columns: ['찬성', '반대', '궁금한 점'], theme: 'future', allowAnon: true }, ph: '예: 초등학생 스마트폰, 어떻게 써야 할까?' },
+    { k: 'photo', ic: '📷', name: '사진 나누기', sub: '활동 사진을 모아요', d: { layout: 'wall', columns: [], theme: 'summer' }, ph: '예: 현장체험학습 사진 나누기' },
+    { k: 'exit', ic: '✍️', name: '배운 점 한 줄', sub: '자기 글을 써야 친구 글이 보여요', d: { layout: 'wall', columns: [], theme: 'pastel', hideAnswers: true }, ph: '예: 오늘 배운 점 한 줄' },
+    { k: 'qna', ic: '🙋', name: '질문 받기', sub: '이름 숨기고 편하게 물어요', d: { layout: 'wall', columns: [], theme: 'forest', allowAnon: true }, ph: '예: 궁금한 것을 마음껏 물어보세요' },
+    { k: 'kwl', ic: '🧭', name: 'KWL 배움 지도', sub: '아는 것·알고 싶은 것·배운 것', d: { layout: 'columns', columns: ['알고 있는 것', '알고 싶은 것', '배운 것'], theme: 'autumn' }, ph: '예: 기후 위기, 어디까지 알고 있나요?' },
+    { k: 'vote', ic: '🗳️', name: '아이디어 뽑기', sub: '하트로 마음에 드는 글 고르기', d: { layout: 'wall', columns: [], theme: 'neon' }, ph: '예: 학급 행사 이름 정하기' }
+  ];
+  function themeCards(cur, title) {
+    return '<div class="tcards">' + THEMES.map(t => '<label class="tcard"><input type="radio" name="theme" value="' + t.key + '"' + (cur === t.key ? ' checked' : '') + '>'
+      + '<div class="tc-prev" style="' + themeStyle(t.key) + '"><div class="tc-bar"><i></i><i></i><i></i><span>보드</span><span>자료</span></div>'
+      + '<div class="tc-scene">' + themeScene(t.key, { id: 'c' }) + '</div><div class="tc-over"><b class="tc-title">' + esc(title || '보드 제목') + '</b><span class="tc-pill">글 쓰기 ›</span></div></div>'
+      + '<div class="tc-meta"><div><b>' + esc(t.name) + '</b><small>' + esc(t.desc) + '</small></div><span class="dots">' + themeDots(t.key).map(c => '<i style="background:' + c + '"></i>').join('') + '</span></div></label>').join('') + '</div>';
+  }
+  function boardForm(b, opt) {
+    const isNew = !b; const wiz = !!(opt && opt.wizard);
+    b = b || { layout: 'columns', columns: ['좋은 점', '아쉬운 점', '바라는 점'], theme: 'spring', entry: (S.rosters && S.rosters.length) ? 'roster' : 'free', hideAnswers: false, allowAnon: true, filterOn: true };
     const rosters = S.rosters || [];
     const radio = (name, val, cur, title, sub) => '<label><input type="radio" name="' + name + '" value="' + val + '"' + (cur === val ? ' checked' : '') + '><b>' + title + '</b><small>' + sub + '</small></label>';
     const sw = (name, on, title, sub) => '<label class="switch"><input type="checkbox" name="' + name + '"' + (on ? ' checked' : '') + '><i></i><span>' + title + '<small>' + sub + '</small></span></label>';
-    return '<form id="bf">'
-      + '<label class="field"><span>보드 제목</span><input class="input" name="title" maxlength="60" required value="' + esc(b.title) + '" placeholder="예: 우리 동네에 꼭 필요한 것은?" autofocus></label>'
+    const pg = (n, html) => '<section class="wz-page" data-p="' + n + '">' + html + '</section>';
+    let h = '<form id="bf"' + (wiz ? ' class="wizard" data-step="' + (isNew ? 0 : 1) + '"' : '') + '>';
+    if (wiz) h += '<ol class="wz-steps"><li data-s="0">무엇을 할까요</li><li data-s="1">제목과 꾸미기</li><li data-s="2">입장과 안전</li></ol>';
+    if (wiz) h += pg(0, '<p class="wz-lead">어떤 활동을 할지 고르면 칸과 옵션을 알맞게 채워 드려요. 나중에 언제든 바꿀 수 있어요.</p><div class="tpls">'
+      + BOARD_TPL.map((t, i) => '<label class="tpl"><input type="radio" name="tpl" value="' + t.k + '"' + (i === 1 ? ' checked' : '') + '><span class="ic" aria-hidden="true">' + t.ic + '</span><b>' + t.name + '</b><small>' + t.sub + '</small></label>').join('') + '</div>');
+    h += pg(1, '<label class="field"><span>보드 제목</span><input class="input" name="title" maxlength="60" required value="' + esc(b.title) + '" placeholder="예: 우리 동네에 꼭 필요한 것은?"></label>'
       + '<label class="field"><span>설명 (선택)</span><input class="input" name="desc" maxlength="200" value="' + esc(b.desc) + '" placeholder="학생들에게 보여 줄 안내 한 줄"></label>'
       + '<div class="field"><span>보드 모양</span><div class="seg">' + radio('layout', 'columns', b.layout, '칸형', '주제별 칸에 나눠 써요') + radio('layout', 'wall', b.layout, '담벼락형', '한 곳에 자유롭게 붙여요') + '</div></div>'
       + '<label class="field" id="colsField"><span>칸 이름</span><input class="input" name="columns" value="' + esc((b.columns || []).join(', ')) + '"><small>쉼표로 나눠 적어요. 최대 8칸.</small></label>'
-      + '<div class="field"><span>테마</span><div class="themes">' + THEMES.map(t => '<label><input type="radio" name="theme" value="' + t.key + '"' + (b.theme === t.key ? ' checked' : '') + '><div class="sw" style="' + themeStyle(t.key) + '"><i style="background:var(--n1)"></i><i style="background:var(--n3)"></i><i style="background:var(--n2)"></i></div><span>' + t.name + '</span></label>').join('') + '</div></div>'
-      + '<div class="field"><span>입장 방식</span><div class="seg">' + radio('entry', 'free', b.entry, '자유 입장', '이름만 적고 들어와요') + radio('entry', 'roster', b.entry, '명단 입장', '닉네임과 비밀번호로 들어와요') + '</div>'
+      + '<div class="field"><span>색상 테마 <small class="muted">어떤 색으로 꾸밀까요?</small></span>' + themeCards(b.theme, b.title) + '</div>');
+    h += pg(2, '<div class="field"><span>입장 방식</span><div class="seg">' + radio('entry', 'free', b.entry, '자유 입장', '이름만 적고 들어와요') + radio('entry', 'roster', b.entry, '명단 입장', '닉네임과 비밀번호로 들어와요') + '</div>'
       + '<div id="rosterPick" style="margin-top:10px">' + (rosters.length
         ? '<select class="input" name="rosterId">' + rosters.map(r => '<option value="' + esc(r.id) + '"' + (b.rosterId === r.id ? ' selected' : '') + '>' + esc(r.name) + ' (' + r.members.length + '명)</option>').join('') + '</select>'
-        : '<div class="banner">아직 학생 명단이 없어요. <a href="#roster/new" data-act="close-modal-go">명단 만들기</a></div>') + '</div></div>'
+        : '<div class="banner">아직 학생 명단이 없어요. 자유 입장으로 시작하고, 나중에 <a href="#roster/new" data-act="close-modal-go">명단을 만들어</a> 바꿔도 돼요.</div>') + '</div></div>'
       + '<div class="field"><span>옵션</span><div class="opts">'
       + sw('hideAnswers', b.hideAnswers, '답 가리기', '자기 글을 올린 학생만 친구 글을 볼 수 있어요')
       + sw('allowAnon', b.allowAnon, '이름 숨기기 허용', '학생 화면에서는 익명, 선생님은 누가 썼는지 볼 수 있어요')
       + sw('filterOn', b.filterOn, '욕설 거르기', '걸린 글은 선생님이 확인한 뒤에 보여요')
-      + '</div><input class="input" name="extraWords" style="margin-top:10px" value="' + esc(b.extraWords) + '" placeholder="더 거를 단어 (쉼표로 나눠요, 선택)"></div>'
-      + '<div class="err" id="err"></div></form>';
+      + '</div><input class="input" name="extraWords" style="margin-top:10px" value="' + esc(b.extraWords) + '" placeholder="더 거를 단어 (쉼표로 나눠요, 선택)"></div>');
+    return h + '<div class="err" id="err"></div></form>';
   }
   function readBoardForm() {
     const f = $('#bf'); const fd = new FormData(f);
@@ -315,12 +327,39 @@
       $('#colsField').classList.toggle('hidden', f.layout.value !== 'columns');
       $('#rosterPick').classList.toggle('hidden', f.entry.value !== 'roster');
     };
-    f.addEventListener('change', sync); sync();
+    f.addEventListener('change', e => {
+      if (e.target.name === 'tpl') applyTpl(e.target.value);
+      sync();
+    });
+    f.title.addEventListener('input', () => { const v = f.title.value.trim() || '보드 제목'; $$('.tc-title', f).forEach(el => { el.textContent = v; }); });
+    sync();
+    if (f.classList.contains('wizard')) wizGo(Number(f.dataset.step));
+  }
+  function applyTpl(k) {
+    const f = $('#bf'), t = BOARD_TPL.find(x => x.k === k); if (!f || !t) return;
+    f.layout.value = t.d.layout;
+    f.columns.value = (t.d.columns || []).join(', ');
+    const th = f.querySelector('input[name=theme][value="' + t.d.theme + '"]'); if (th) th.checked = true;
+    f.hideAnswers.checked = !!t.d.hideAnswers; f.allowAnon.checked = t.d.allowAnon !== false;
+    f.title.placeholder = t.ph;
+  }
+  function wizGo(n) {
+    const f = $('#bf'); if (!f) return;
+    f.dataset.step = n;
+    $$('.wz-page', f).forEach(p => { p.hidden = Number(p.dataset.p) !== n; });
+    $$('.wz-steps li', f).forEach(li => { const s2 = Number(li.dataset.s); li.className = s2 === n ? 'now' : s2 < n ? 'done' : ''; });
+    const foot = $('#wzFoot'); if (!foot) return;
+    const first = n === Number($('.wz-page', f).dataset.p);
+    foot.innerHTML = '<button class="btn" data-act="' + (first ? 'close-modal' : 'wz-back') + '">' + (first ? '취소' : '이전') + '</button>'
+      + (n < 2 ? '<button class="btn primary" data-act="wz-next">다음</button>' : '<button class="btn primary" data-act="create-board">보드 만들기</button>');
+    const sc = $('.modal .body') || $('.modal'); if (sc) sc.scrollTop = 0;
+    if (n === 1) setTimeout(() => f.title.focus(), 50);
   }
   async function newBoard() {
     if (!S.rosters) S.rosters = await call('listRosters', { token: tToken() });
-    openModal('<h2>새 보드 만들기</h2>' + boardForm() + '<div class="foot"><button class="btn" data-act="close-modal">취소</button><button class="btn primary" data-act="create-board">만들기</button></div>', { wide: true });
+    openModal('<h2>새 보드 만들기</h2>' + boardForm(null, { wizard: true }) + '<div class="foot" id="wzFoot"></div>', { wide: true });
     wireBoardForm();
+    applyTpl('idea');
   }
 
   // ───────── 보드 (선생님·학생 공통) ─────────
@@ -360,7 +399,9 @@
         + (API.mode === 'demo' && !params.get('b') ? '<a class="btn" href="#home">선생님 화면</a>' : '');
     }
     top += '</div></header>';
-    app.innerHTML = top + '<div id="notice"></div>' + (b.desc ? '<p class="board-desc">' + esc(b.desc) + '</p>' : '')
+    const heroH = innerWidth <= 720 ? 104 : 150;
+    const hero = '<section class="board-hero" style="background-image:' + themeSceneUrl(b.theme, innerWidth / heroH * 150).replace(/"/g, "'") + '"><div class="bh-in"><h2>' + esc(b.title) + '</h2>' + (b.desc ? '<p>' + esc(b.desc) + '</p>' : '') + '</div></section>';
+    app.innerHTML = top + hero + '<div id="notice"></div>'
       + '<main class="board-wrap" id="posts" aria-live="polite"></main>'
       + '<button class="fab" data-act="compose">' + ICON.plus + '글 쓰기</button>';
     S.sig = '';
@@ -433,9 +474,9 @@
   const driveThumb = id => 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz=w1200';
   async function aiCall(prompt) {
     const s = S.aiCfg || (S.aiCfg = await call('aiGetSettings', { token: tToken() }));
-    if (s.direct && window.ModamInstall) {
+    if (s.direct && window.ModamGuide) {
       if (!s.key) throw new Error('AI 키가 아직 연결되지 않았어요. [AI 설정]에서 먼저 연결해 주세요.');
-      return ModamInstall.ai(s, prompt);
+      return ModamGuide.ai(s, prompt);
     }
     return call('aiRun', { token: tToken(), prompt: prompt });
   }
@@ -901,7 +942,7 @@
       + '<div class="row"><button class="btn danger" data-act="ai-clear">키 지우기</button><span class="spacer"></span><button class="btn" data-act="ai-test">연결 테스트</button><button class="btn primary" data-act="ai-save-set">저장</button></div></div>'
       + (API.mode === 'gas' ? '<div class="card"><h3>선생님 전용 주소</h3><p class="muted" style="font-size:14px;line-height:1.7">이 주소로 들어오면 어느 기기에서든 비밀번호 없이 선생님 화면이 열려요. 다른 사람에게 알려지면 [새 주소 만들기]로 바꿔 주세요.</p>'
         + (teacherLink() ? '<div class="banner" style="margin-top:10px;word-break:break-all;font-size:13px">' + esc(teacherLink()) + '</div><div class="row"><button class="btn" data-act="copy-teacher-link">주소 복사</button><button class="btn danger" data-act="reset-key">새 주소 만들기</button></div>'
-          : '<p class="muted" style="font-size:13px;margin-top:8px">이 기기는 비밀번호로 들어왔어요. 전용 주소는 시트 메뉴 [' + esc(BN) + ' → 내 ' + esc(BN) + ' 열기]에서 볼 수 있어요.</p>') + '</div>' : '')
+          : '<p class="muted" style="font-size:13px;margin-top:8px">이 기기는 비밀번호로 들어왔어요. 전용 주소는 드라이브 "' + esc(BN) + '" 폴더의 "내 ' + esc(BN) + ' 주소" 문서에 있어요.</p>') + '</div>' : '')
       + '<div class="card"><h3>' + (S.teacher.hasPassword === false ? '비밀번호 정하기 (선택)' : '선생님 비밀번호 바꾸기') + '</h3><p class="muted" style="font-size:13.5px;margin-bottom:10px">전용 주소 대신 비밀번호로도 들어가고 싶을 때 정해요.</p><div class="row">'
       + (S.teacher.hasPassword === false ? '' : '<input class="input" type="password" id="pwOld" placeholder="지금 비밀번호" style="flex:1;min-width:160px">')
       + '<input class="input" type="password" id="pwNew" placeholder="새 비밀번호 (4글자 이상)" style="flex:1;min-width:160px"><button class="btn primary" data-act="pw-change">' + (S.teacher.hasPassword === false ? '정하기' : '바꾸기') + '</button></div></div>'
@@ -938,9 +979,15 @@
     },
     'new-board': () => newBoard(),
     'open-board': el => { location.hash = '#board/' + el.dataset.id; },
+    'wz-next': () => {
+      const f = $('#bf'), n = Number(f.dataset.step);
+      if (n === 1 && !f.title.value.trim()) { $('#err').textContent = '보드 제목을 적어 주세요.'; f.title.focus(); return; }
+      $('#err').textContent = ''; wizGo(n + 1);
+    },
+    'wz-back': () => { const f = $('#bf'); $('#err').textContent = ''; wizGo(Number(f.dataset.step) - 1); },
     'create-board': async el => {
       const d = readBoardForm();
-      if (!d.title) { $('#err').textContent = '보드 제목을 적어 주세요.'; return; }
+      if (!d.title) { $('#err').textContent = '보드 제목을 적어 주세요.'; if ($('#bf').classList.contains('wizard')) wizGo(1); return; }
       if (d.entry === 'roster' && !d.rosterId) { $('#err').textContent = '명단을 먼저 만들어 주세요.'; return; }
       el.disabled = true;
       try { const b = await call('createBoard', { token: tToken(), board: d }); closeModal(); location.hash = '#board/' + b.id; setTimeout(showQr, 400); }
@@ -1087,13 +1134,24 @@
         toast('비밀번호를 정했어요.'); renderSettings();
       } catch (e) { toast(e.message); }
     },
-    'auto-update': async el => {
-      el.disabled = true; el.textContent = '업데이트하는 중…';
-      try {
-        const v = await ModamInstall.update({ scriptId: S.ping.scriptId, deployId: S.ping.deployId });
-        toast(v + ' 버전으로 바꿨어요.', 3500); renderHome();
-      } catch (e) { el.disabled = false; el.textContent = '바로 업데이트'; toast(/usersettings|has not enabled|not been used|disabled/i.test(e.message) ? '구글 설정에서 "Google Apps Script API" 스위치를 켠 뒤 다시 눌러 주세요: script.google.com/home/usersettings' : e.message, 6000); }
+    'upd-open': () => {
+      const ctx = { from: S.teacher.version, to: CFG.latestBackend || CFG.version, scriptId: (S.ping || {}).scriptId || '' };
+      openModal(ModamGuide.updateHtml(ctx), { wide: true });
+      clearInterval(S.updTimer);
+      S.updTimer = setInterval(async () => {
+        if (!S.modal) { clearInterval(S.updTimer); return; }
+        try {
+          const p = await API.call('ping', {});
+          const x = String(p.version).split('.').map(Number), y = String(ctx.to).split('.').map(Number);
+          if (x[0] > y[0] || (x[0] === y[0] && (x[1] > y[1] || (x[1] === y[1] && x[2] >= y[2])))) {
+            clearInterval(S.updTimer);
+            S.teacher.version = p.version; API.store.set(API.key('teacher'), S.teacher);
+            const w = $('#updWait'); if (w) w.innerHTML = '🎉 <b>' + esc(p.version) + '</b> 버전으로 바뀌었어요! 창을 닫아도 돼요.';
+          }
+        } catch (e) { /* 다음에 다시 확인 */ }
+      }, 5000);
     },
+    'upd-copy': () => copy(window.DORAN_BACKEND_SRC || '', '새 코드를 복사했어요. 편집기의 Code.gs에 붙여 넣어 주세요.'),
     'copy-teacher-link': () => copy(teacherLink(), '선생님 전용 주소를 복사했어요.'),
     'welcome-new-board': () => { closeModal(); newBoard(); },
     'reset-key': async () => {

@@ -108,7 +108,7 @@ if (ADV) {
   };
 }
 vm.createContext(ctx);
-const src = ['Code.gs', 'Setup.gs'].map(f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8')).join('\n');
+const src = ['Code.gs', 'legacy/Setup.gs'].map(f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8')).join('\n');
 vm.runInContext(src + '\nthis.__api = { doPost, doGet, ensureSheet_, setTeacherPassword_, H, st_status, st_register, st_editorUrl, st_updateInfo, st_liveVersion };', ctx);
 const api = ctx.__api;
 const call = (action, data) => { const r = JSON.parse(api.doPost({ postData: { contents: JSON.stringify(Object.assign({ action }, data)) } }).s); return r; };
@@ -200,10 +200,10 @@ if (!ADV) {
   assert(ok('getFile', { token: S1.token, boardId: b.id, fileId: p1.attachments[0].id }).data === Buffer.from('png').toString('base64'), '이미지 대체 전달');
 } else {
   const ai = ok('aiGetSettings', { token: T });
-  assert(ai.direct && ai.key === 'k', '자동 설치: AI는 선생님 브라우저에서 바로 호출');
-  assert(/=s1600$/.test(ok('getFile', { token: S1.token, boardId: b.id, fileId: p1.attachments[0].id }).url), '자동 설치: 이미지 미리보기 주소 전달');
+  assert(ai.direct && ai.key === 'k', 'drive.file: AI는 선생님 브라우저에서 바로 호출');
+  assert(/=s1600$/.test(ok('getFile', { token: S1.token, boardId: b.id, fileId: p1.attachments[0].id }).url), 'drive.file: 이미지 미리보기 주소 전달');
   const doc = ok('saveDoc', { token: T, title: '분석', text: '# 제목\n본문' });
-  assert(/docs\.google\.com\/document/.test(doc.url), '자동 설치: 분석 결과를 구글 문서로 저장');
+  assert(/docs\.google\.com\/document/.test(doc.url), 'drive.file: 분석 결과를 구글 문서로 저장');
 }
 assert(!call('listRosters', { token: S1.token }).ok, '학생은 선생님 기능 못 씀');
 assert(api.doGet({ parameter: { b: b.id } }).s.includes('?s=DEPLOYXYZ&b=' + b.id), '웹앱 주소는 공통 화면으로 이동');
@@ -211,7 +211,7 @@ ok('archiveBoard', { token: T, boardId: fb.id });
 assert(ok('listBoards', { token: T }).length === 1, '보드 보관');
 
 if (ADV) {
-  console.log('11. 자동 설치: 주소를 처음 열면 드라이브에 폴더·시트가 생김');
+  console.log('11. 사본 설치(drive.file): 주소를 처음 열면 드라이브에 폴더·시트가 생김');
   Object.keys(store).forEach(k => delete store[k]);
   LIVE_URL = 'https://script.google.com/macros/s/AUTODEP/exec';
   const first = api.doGet({ parameter: {} }).s;
@@ -222,8 +222,19 @@ if (ADV) {
   const K = ok('teacherLogin', { key: store.TEACHER_KEY }).token;
   const nb = ok('createBoard', { token: K, board: { title: '첫 보드', layout: 'wall', entry: 'free' } });
   const pg = ok('ping', {});
-  assert(nb.id && pg.install === 'auto' && pg.scriptId === 'SCRIPT1' && pg.deployId === 'AUTODEP', '보드 만들기 + 업데이트용 정보');
-  console.log('\n자동 설치 검사 통과 ✅');
+  assert(nb.id && pg.mode === 'file' && pg.scriptId === 'SCRIPT1', '보드 만들기 + 업데이트 도우미용 정보');
+  const addr = files[store.ADDR_DOC_ID];
+  assert(addr && addr.parents[0] === store.ROOT_ID && addr.blob.bytes.indexOf('#k=' + store.TEACHER_KEY) > 0, '"모담" 폴더에 선생님 주소 문서가 생김');
+  assert(store.TEACHER_KEY.length === 16, '선생님 열쇠는 짧게(16자)');
+  ok('resetTeacherKey', { token: K });
+  assert(files[store.ADDR_DOC_ID] === addr, '새 주소를 만들면 같은 문서를 고침');
+  console.log('12. 스크립트 사본: 예전 설정값이 따라오면 새로 시작');
+  const oldMaster = store.MASTER_ID;
+  ctx.ScriptApp.getScriptId = () => 'COPY2';
+  LIVE_URL = 'https://script.google.com/macros/s/COPYDEP/exec';
+  const c2 = api.doGet({ parameter: {} }).s;
+  assert(store.MASTER_ID !== oldMaster && store.SCRIPT_ID === 'COPY2' && store.DEPLOY_ID === 'COPYDEP' && c2.indexOf('&new=1') > 0, '사본은 자기 폴더·시트·열쇠로 새로 시작');
+  console.log('\n지금 방식(drive.file) 검사 통과 ✅');
   process.exit(0);
 }
 console.log('11. 간편 설치 (배포 후 주소 클릭 한 번)');
