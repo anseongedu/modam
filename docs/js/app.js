@@ -166,7 +166,8 @@
     app.innerHTML = '<div class="lp">'
       + '<header class="lp-nav"><a class="logo" href="#" data-act="lp-top"><div class="logo-mark"><i></i><i></i></div><div class="logo-word">' + esc(B.name) + '</div></a>'
       + '<nav><a href="#feat" data-act="lp-go">기능</a><a href="#install" data-act="lp-go">1분 설치</a><a href="#safe" data-act="lp-go">안심 안내</a><a href="#faq" data-act="lp-go">자주 묻는 질문</a></nav>'
-      + (lastS ? '<a class="btn primary" href="?s=' + encodeURIComponent(lastS) + '">내 ' + esc(B.name) + '으로</a>' : '<a class="btn" href="' + demoHref + '">체험 보드 열기</a>') + '</header>'
+      + (lastS && API.store.get('doran:' + lastS + ':teacher') ? '<a class="btn primary" href="?s=' + encodeURIComponent(lastS) + '#home">내 ' + esc(B.name) + '으로</a>'
+        : lastS ? '<button class="btn primary" data-act="lp-mine">내 ' + esc(B.name) + '으로</button>' : '<a class="btn" href="' + demoHref + '">체험 보드 열기</a>') + '</header>'
       + '<section class="lp-hero"><div class="lp-copy">'
       + '<p class="lp-tag">' + esc(B.tagline) + '</p>'
       + '<h1 class="lp-name">' + esc(B.name) + '</h1>'
@@ -204,6 +205,15 @@
     if (['feat', 'install', 'safe', 'faq'].indexOf(jump) >= 0) setTimeout(() => { const t = $('#' + jump); if (t) t.scrollIntoView(); }, 60);
   }
 
+  // 붙여 넣은 주소에서 모담 주소(s)와 선생님 열쇠(k)를 꺼내요
+  function parseMine(v) {
+    v = String(v || '').trim();
+    const s = (v.match(/[?&]s=([^&#\s]+)/) || v.match(/\/s\/([^/\s]+)\/exec/) || [])[1];
+    const k = (v.match(/#k=([^&\s]+)/) || [])[1];
+    return s ? { s: s, k: k || '' } : null;
+  }
+  function goMine(m) { location.href = location.pathname + '?s=' + m.s + (m.k ? '#k=' + m.k : ''); if (m.s === API.sid && m.k) location.reload(); }
+
   // ───────── 선생님 로그인 ─────────
   function renderTeacherLogin() {
     document.title = '' + BN + ' 선생님';
@@ -211,15 +221,26 @@
     app.innerHTML = '<div class="center"><form class="panel" id="tl">' + logo(true)
       + '<h1>선생님 화면</h1>'
       + (S.loginMsg ? '<div class="banner warn" style="margin-top:12px">' + esc(S.loginMsg) + '</div>' : '')
-      + (demo ? '' : '<p class="muted" style="margin-top:8px;font-size:14.5px;line-height:1.7">즐겨찾기한 <b>선생님 전용 주소</b>로 들어오면 비밀번호 없이 바로 열려요.<br>주소를 잃어버렸다면 구글 드라이브 <b>"' + esc(BN) + '" 폴더</b>의 <b>"내 ' + esc(BN) + ' 주소"</b> 문서를 열어 보세요.</p>')
-      + '<label class="field" style="margin-top:20px"><span>' + (demo ? '선생님 비밀번호' : '비밀번호를 정해 두었다면') + '</span><input class="input" type="password" name="pw" autocomplete="current-password"' + (demo ? ' value="1234" autofocus' : '') + '></label>'
-      + '<button class="btn primary big" type="submit">들어가기</button><div class="err" id="err"></div>'
+      + (demo ? '<label class="field" style="margin-top:20px"><span>선생님 비밀번호</span><input class="input" type="password" name="pw" value="1234" autofocus></label>'
+        + '<button class="btn primary big" type="submit">들어가기</button>'
+        : '<p class="muted" style="margin-top:8px;font-size:14.5px;line-height:1.75">이 기기에서는 처음이에요. <b>선생님 전용 주소</b>를 붙여 넣으면 바로 열려요.<br>주소는 구글 드라이브 <b>"' + esc(BN) + '" 폴더 → "내 ' + esc(BN) + ' 주소"</b> 문서에 있어요.</p>'
+        + '<label class="field" style="margin-top:16px"><span>선생님 전용 주소</span><input class="input" name="addr" placeholder="https://…?s=…#k=…" autocomplete="off"></label>'
+        + '<button class="btn primary big" type="submit">들어가기</button>'
+        + '<details class="pw-more"><summary>비밀번호로 들어가기 (설정에서 정한 경우)</summary><input class="input" type="password" name="pw" autocomplete="current-password" placeholder="비밀번호"></details>')
+      + '<div class="err" id="err"></div>'
       + (demo ? '<div class="banner" style="margin-top:14px;line-height:1.7;display:block">체험용 선생님 비밀번호는 <b>1234</b>예요.<br>학생으로 들어가면 3학년 2반은 그림 <b>🍎 ⭐ 🌈</b>, 6학년 1반은 <b>1234</b>를 눌러요.<br>목록 끝쪽의 <b>달빛강아지</b>처럼 아직 글을 안 쓴 친구로 들어가면 답 가리기를 볼 수 있어요.<br><span class="muted" style="font-size:13px">체험 데이터는 이 브라우저에만 저장돼요.</span><div style="margin-top:10px"><button class="btn" type="button" data-act="demo-student">학생으로 들어가 보기</button></div></div>' : '')
       + '</form></div>';
     S.loginMsg = '';
     $('#tl').addEventListener('submit', async e => {
       e.preventDefault();
       const btn = $('#tl button[type=submit]'); btn.disabled = true;
+      const addr = e.target.addr ? e.target.addr.value.trim() : '';
+      if (addr) {
+        const m = parseMine(addr);
+        if (!m || !m.k) { $('#err').textContent = '선생님 전용 주소가 아니에요. "내 ' + BN + ' 주소" 문서의 주소를 통째로 붙여 넣어 주세요.'; btn.disabled = false; return; }
+        return goMine(m);
+      }
+      if (!e.target.pw.value) { $('#err').textContent = '선생님 전용 주소를 붙여 넣어 주세요.'; btn.disabled = false; return; }
       try {
         const r = await API.call('teacherLogin', { password: e.target.pw.value });
         S.teacher = { token: r.token, version: r.version, hasPassword: true };
@@ -959,13 +980,15 @@
     'lp-top': () => window.scrollTo({ top: 0, behavior: 'smooth' }),
     'lp-nocopy': () => toast('배포자가 템플릿 사본 링크를 연결하면 이 버튼이 바로 사본 만들기로 이어져요.', 4000),
     'lp-mine': () => {
-      openModal('<h2>내 ' + esc(BN) + ' 주소로 가기</h2><p class="muted" style="font-size:14px;line-height:1.6;margin-bottom:12px">설치를 마칠 때 받은 주소나, 웹 앱 주소(…/exec)를 붙여 넣어요.</p><input class="input" id="mineUrl" autofocus placeholder="https://…"><div class="err" id="err"></div><div class="foot"><button class="btn" data-act="close-modal">취소</button><button class="btn primary" data-act="lp-mine-go">이동</button></div>');
+      openModal('<h2>내 ' + esc(BN) + ' 열기</h2><p class="muted" style="font-size:14px;line-height:1.7;margin-bottom:12px"><b>선생님 전용 주소</b>를 붙여 넣어 주세요. 주소는 구글 드라이브 <b>"' + esc(BN) + '" 폴더 → "내 ' + esc(BN) + ' 주소"</b> 문서에 있어요.</p>'
+        + '<input class="input" id="mineUrl" placeholder="https://…?s=…#k=…" autocomplete="off"><div class="err" id="err"></div>'
+        + '<div class="foot"><button class="btn" data-act="close-modal">취소</button><button class="btn primary" data-act="lp-mine-go">열기</button></div>');
+      setTimeout(() => { const el = $('#mineUrl'); if (el) el.focus(); }, 50);
     },
     'lp-mine-go': () => {
-      const v = $('#mineUrl').value.trim();
-      const m = v.match(/[?&]s=([^&#]+)/) || v.match(/\/s\/([^/]+)\/exec/);
-      if (!m) { $('#err').textContent = '주소 모양이 달라요. 설치 화면에서 받은 주소를 그대로 붙여 넣어 주세요.'; return; }
-      location.href = location.pathname + '?s=' + m[1];
+      const m = parseMine($('#mineUrl').value);
+      if (!m) { $('#err').textContent = '주소 모양이 달라요. "내 ' + BN + ' 주소" 문서의 주소를 통째로 붙여 넣어 주세요.'; return; }
+      goMine(m);
     },
     'close-modal-go': el => { closeModal(); location.hash = el.getAttribute('href'); },
     logout: () => { API.store.del(API.key('teacher')); S.teacher = null; location.hash = ''; route(); },

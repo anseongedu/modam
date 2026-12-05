@@ -1,6 +1,6 @@
 // 배포하는 개발자가 바꾸는 설정 (선생님은 건드리지 않아요)
 window.DORAN_CONFIG = {
-  version: '1.6.5',
+  version: '1.6.6',
   // 선생님 스크립트(Code.gs)의 최신 버전. 이것보다 낮은 선생님에게만 업데이트 안내가 떠요.
   latestBackend: '1.6.3',
 
