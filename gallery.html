@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>모담 갤러리</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<style>
+  .gal { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 18px; margin-top: 24px; }
+  .gal .card { padding: 10px; }
+  .gal img { width: 100%; height: 190px; object-fit: cover; border-radius: 13px; background: var(--bg); display: block; }
+  .gal .meta { padding: 12px 6px 6px; }
+  .gal .meta b { font-size: 16px; display: block; }
+  .gal .meta p { font-size: 13.5px; color: var(--sub); margin-top: 6px; line-height: 1.6; }
+  .gal .tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+  .gal .tags span { font-size: 12px; background: var(--bg); padding: 3px 9px; border-radius: 12px; }
+  footer { margin-top: 48px; font-size: 13px; color: var(--sub); line-height: 1.7; }
+</style>
+</head>
+<body>
+<header class="topbar"><a class="logo" href="./"><div class="logo-mark"><i></i><i></i></div><div><div class="logo-word" id="gname">모담 갤러리</div><div class="logo-tag" id="gtag">함께 나누는 시간에 안성맞춤</div></div></a></header>
+<main class="page">
+  <h2 id="gh">선생님들의 모담</h2>
+  <p class="lead">다른 교실에서는 어떻게 쓰는지 구경해요. 학생 이름은 모두 가려져 있어요.</p>
+  <div class="gal" id="gal"><div class="spinner"></div></div>
+  <footer id="foot"></footer>
+</main>
+<script src="js/config.js"></script>
+<script src="js/themes.js"></script>
+<script>
+  applyTheme(document.body, 'doran');
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const C = window.DORAN_CONFIG;
+  fetch('gallery.json', { cache: 'no-store' }).then(r => r.json()).then(list => {
+    const el = document.getElementById('gal');
+    if (!list.length) { el.innerHTML = '<div class="card"><div class="empty">아직 실린 보드가 없어요. 첫 번째 자랑을 기다리고 있어요!</div></div>'; return; }
+    el.innerHTML = list.map(g => '<article class="card">' + (g.image ? '<img src="' + esc(g.image) + '" alt="' + esc(g.title) + ' 보드 모습">' : '')
+      + '<div class="meta"><b>' + esc(g.title) + '</b><p>' + esc(g.desc) + '</p><div class="tags">'
+      + (g.grade ? '<span>' + esc(g.grade) + '</span>' : '') + (g.subject ? '<span>' + esc(g.subject) + '</span>' : '')
+      + (g.layout ? '<span>' + (g.layout === 'wall' ? '담벼락형' : '칸형') + '</span>' : '') + (g.columns ? '<span>칸: ' + esc(g.columns.join(', ')) + '</span>' : '')
+      + '</div></div></article>').join('');
+  }).catch(() => { document.getElementById('gal').innerHTML = '<div class="banner warn">갤러리를 불러오지 못했어요.</div>'; });
+  document.getElementById('foot').innerHTML = (C.galleryFormUrl ? '<a class="btn primary" href="' + esc(C.galleryFormUrl) + '" target="_blank" rel="noopener">내 보드 자랑하기</a><br><br>' : '')
+    + C.brand.name + '은 무료로 쓰는 오픈소스 협업 보드예요. ' + ('<a href="./#install">설치 방법 보기</a>')
+    + '<br>' + esc(C.brand.credit);
+  document.getElementById('gname').textContent = C.brand.name + ' 갤러리'; document.getElementById('gtag').textContent = C.brand.tagline; document.getElementById('gh').textContent = '선생님들의 ' + C.brand.name; document.title = C.brand.name + ' 갤러리';
+</script>
+</body>
+</html>
