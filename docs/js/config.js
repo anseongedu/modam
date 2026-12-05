@@ -18,7 +18,7 @@ window.DORAN_CONFIG = {
   // 템플릿 시트 "사본 만들기" 링크 (예: https://docs.google.com/spreadsheets/d/시트ID/copy)
   // 이 주소가 있어야 메인 페이지의 [1분 만에 시작하기] 버튼이 바로 사본 만들기로 연결돼요.
   // 자동 설치용 구글 로그인 키(OAuth 클라이언트 ID). 비어 있으면 예전 방식(시트 사본)으로 안내해요.
-  googleClientId: '',
+ googleClientId: '1066617935114-8b4k0t0racn7e9kt53gg4r184v36rlsf.apps.googleusercontent.com',
   templateCopyUrl: 'https://docs.google.com/spreadsheets/d/1peXHOYzt_IsZct2OiAA-ihsaMpuUTU4c1iHpriLPlZ8/copy',
 
   // 갤러리 자랑하기 신청서(구글 설문) 주소. 비워 두면 버튼을 숨겨요.
